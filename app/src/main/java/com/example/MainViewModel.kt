@@ -14,7 +14,7 @@ data class WorldUiState(
     val buildingCount: Int = 0,
     val statusLabel: String = "Local GeoJSON",
     val showControlsSheet: Boolean = false,
-    val isLandscapeLocked: Boolean = false,
+    val isLandscapeLocked: Boolean = true,
 )
 
 class MainViewModel : ViewModel() {
