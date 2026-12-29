@@ -228,7 +228,7 @@ private fun KushinagarGameScreen(
         ) {
             ToolbarIconButton(
                 onClick = { webViewRef?.evaluateJavascript("window.KushinagarAPI && window.KushinagarAPI.respawnAtTemple();", null) },
-                contentDescription = "Return to Golden Temple",
+                contentDescription = "Return to Ekana Stadium",
                 testTag = "temple_button",
             ) {
                 Icon(

@@ -202,6 +202,114 @@
     letter-spacing: 0.08em;
   }
 
+  /* Top Compass Bar (airplane / skydive / parachute) */
+  #compass-bar {
+    position: absolute;
+    top: max(12px, env(safe-area-inset-top));
+    left: 50%;
+    transform: translateX(-50%);
+    width: min(360px, 56vw);
+    height: 30px;
+    overflow: hidden;
+    display: none;
+    pointer-events: none;
+    -webkit-mask-image: linear-gradient(90deg, transparent 0%, #000 18%, #000 82%, transparent 100%);
+    mask-image: linear-gradient(90deg, transparent 0%, #000 18%, #000 82%, transparent 100%);
+  }
+  #compass-bar.visible { display: block; }
+  #compass-track {
+    position: relative;
+    height: 100%;
+    will-change: transform;
+  }
+  .cmp-tick {
+    position: absolute;
+    top: 4px;
+    transform: translateX(-50%);
+    font-size: 11px;
+    font-weight: 800;
+    color: rgba(255, 250, 236, 0.92);
+    text-shadow: 0 1px 4px rgba(0, 0, 0, 0.78);
+    letter-spacing: 0.04em;
+    white-space: nowrap;
+  }
+  .cmp-tick.minor {
+    font-size: 9px;
+    font-weight: 700;
+    color: rgba(255, 250, 236, 0.62);
+    top: 7px;
+  }
+  #compass-caret {
+    position: absolute;
+    bottom: 0;
+    left: 50%;
+    transform: translateX(-50%);
+    width: 0; height: 0;
+    border-left: 5px solid transparent;
+    border-right: 5px solid transparent;
+    border-bottom: 6px solid #ffe07d;
+  }
+
+  /* 3D Floating Map Landmark Name Plates (visible while flying/skydiving) */
+  #air-labels {
+    position: fixed;
+    inset: 0;
+    pointer-events: none;
+    overflow: hidden;
+    z-index: 6;
+    display: none;
+  }
+  #air-labels.visible { display: block; }
+  .air-label {
+    position: absolute;
+    left: 0; top: 0;
+    padding: 2px 8px;
+    border-radius: 5px;
+    background: rgba(16, 28, 34, 0.72);
+    border: 1px solid rgba(255, 255, 255, 0.28);
+    color: #fffdf5;
+    font-size: 10px;
+    font-weight: 800;
+    letter-spacing: 0.02em;
+    text-shadow: 0 1px 3px rgba(0, 0, 0, 0.85);
+    white-space: nowrap;
+    box-shadow: 0 3px 10px rgba(0, 0, 0, 0.32);
+    will-change: transform, opacity;
+    transform-origin: center center;
+  }
+  .air-label.temple {
+    background: rgba(28, 22, 10, 0.82);
+    border: 1.5px solid rgba(245, 194, 66, 0.94);
+    color: #ffe694;
+    font-size: 11px;
+  }
+
+  /* Altitude Pill (airplane / skydive / parachute) */
+  #alt-pill {
+    position: absolute;
+    top: max(46px, calc(env(safe-area-inset-top) + 34px));
+    left: 50%;
+    transform: translateX(-50%);
+    display: none;
+    align-items: center;
+    gap: 8px;
+    padding: 5px 13px;
+    border-radius: 999px;
+    background: rgba(14, 22, 18, 0.74);
+    border: 1px solid rgba(245, 183, 39, 0.56);
+    backdrop-filter: blur(8px);
+    -webkit-backdrop-filter: blur(8px);
+    font-size: 11px;
+    font-weight: 800;
+    letter-spacing: 0.05em;
+    color: #fff6dc;
+    box-shadow: 0 8px 22px rgba(0, 0, 0, 0.34);
+    white-space: nowrap;
+  }
+  #alt-pill.visible { display: inline-flex; }
+  #alt-mode { color: var(--gold-light); text-transform: uppercase; }
+  #alt-val { font-variant-numeric: tabular-nums; }
+
   /* Contextual Prompt (Enter Car / Near Temple) */
   #prompt-pill {
     position: absolute;
@@ -345,6 +453,26 @@
     color: #152219;
     border-color: #fff5d0;
     box-shadow: 0 0 18px rgba(245, 183, 39, 0.65);
+  }
+  #btn-jump.sky-cta {
+    width: 78px;
+    height: 78px;
+    background: rgba(245, 183, 39, 0.94);
+    color: #152219;
+    border: 2px solid #fff7d6;
+    animation: skyPulse 1.3s ease-in-out infinite;
+  }
+  #btn-jump.eject-pos {
+    bottom: 64px;
+    right: 16px;
+  }
+  @keyframes skyPulse {
+    0%, 100% { box-shadow: 0 0 14px rgba(245, 183, 39, 0.55); transform: scale(1); }
+    50% { box-shadow: 0 0 28px rgba(245, 183, 39, 0.95); transform: scale(1.06); }
+  }
+  .hidden-in-air {
+    opacity: 0 !important;
+    pointer-events: none !important;
   }
   .touch-btn svg {
     width: 22px;
@@ -507,7 +635,7 @@
   <div class="title-card">
     <div class="eyebrow">● Uttar Pradesh, India · Local GeoJSON</div>
     <h1 class="title">KUSHINAGAR 3D</h1>
-    <p class="subtitle">Walk or drive around Kushinagar using local GeoJSON roads, real buildings, Buddhist temples &amp; green areas.</p>
+    <p class="subtitle">Drop in by airplane over Kushinagar, see the whole map from the sky &amp; parachute anywhere you like.</p>
     <div id="title-status"><span id="title-dot" class="loading" style="width:8px;height:8px;border-radius:50%;background:#f5b727;display:inline-block;"></span><span id="title-status-text">Loading ./kushinagar.geojson…</span></div>
     <button id="play-btn" type="button">Explore World</button>
   </div>
@@ -522,11 +650,23 @@
   </div>
   <div id="map-badge"><span id="map-dot" class="loading"></span><span id="map-badge-text">Loading GeoJSON…</span></div>
 
+  <div id="compass-bar">
+    <div id="compass-track"></div>
+    <div id="compass-caret"></div>
+  </div>
+
   <div id="center-pill">
     <span class="dot-gold"></span>
-    <span id="landmark-name">Golden Temple</span>
+    <span id="landmark-name">Ekana Stadium</span>
     <span id="landmark-dist">40m</span>
   </div>
+
+  <div id="alt-pill">
+    <span id="alt-mode">PLANE</span>
+    <span id="alt-val">720m</span>
+  </div>
+
+  <div id="air-labels"></div>
 
   <div id="prompt-pill">Enter Car [E]</div>
 
@@ -536,7 +676,7 @@
   </div>
 
   <div id="key-hints">
-    <strong>WASD</strong> Move/Drive · <strong>Shift</strong> Run · <strong>Space</strong> Jump/Brake · <strong>E</strong> Car · <strong>C</strong> Camera · <strong>R</strong> Temple
+    <strong>WASD</strong> Move/Steer · <strong>Space</strong> Jump/Chute · <strong>Shift</strong> Run · <strong>E</strong> Car · <strong>C</strong> Camera · <strong>R</strong> Stadium
   </div>
 </div>
 
@@ -584,6 +724,14 @@
     "https://cdn.jsdelivr.net/npm/three@0.128.0/examples/js/loaders/GLTFLoader.js",
     "https://unpkg.com/three@0.128.0/examples/js/loaders/GLTFLoader.js"
   ];
+  const fflateSources = [
+    "https://cdn.jsdelivr.net/npm/three@0.128.0/examples/js/libs/fflate.min.js",
+    "https://unpkg.com/three@0.128.0/examples/js/libs/fflate.min.js"
+  ];
+  const fbxSources = [
+    "https://cdn.jsdelivr.net/npm/three@0.128.0/examples/js/loaders/FBXLoader.js",
+    "https://unpkg.com/three@0.128.0/examples/js/loaders/FBXLoader.js"
+  ];
   function loadScriptList(list, onDone) {
     let idx = 0;
     function next() {
@@ -603,7 +751,11 @@
       return;
     }
     loadScriptList(gltfSources, () => {
-      initGame();
+      loadScriptList(fflateSources, () => {
+        loadScriptList(fbxSources, () => {
+          initGame();
+        });
+      });
     });
   });
 })();
@@ -622,8 +774,85 @@ function initGame() {
   const METERS_PER_DEG_LAT = 111132.92;
   const METERS_PER_DEG_LNG = 111412.84 * Math.cos((CENTER_LAT * Math.PI) / 180);
 
-  const TEMPLE_POS = { x: 0, z: -30 }; // Golden Buddhist Temple landmark center
-  const TEMPLE_CLEAR_RECT = { minX: -36, maxX: 36, minZ: -64, maxZ: 8 };
+  const TEMPLE_POS = { x: 0, z: -30 }; // Centerpiece landmark (Ekana Stadium)
+  const PLATEAU_HEIGHT = 2.15; // ~7 feet raised mini-hill plateau
+  const PLATEAU_TOP_R = 52;    // ~104m flat diameter around Ekana Stadium
+  const PLATEAU_OUTER_R = 76;  // 24m gentle smooth slope ("dalan") all around
+  const TEMPLE_CLEAR_RECT = { minX: -54, maxX: 54, minZ: -84, maxZ: 26 };
+
+  const ERANGEL_PEAKS = [
+    { x: 1160, z: -1020, h: 94, r: 340 }, // NE Stalber-style mountain
+    { x: -1020, z: -960, h: 78, r: 310 }, // NW Twin hills
+    { x: -1120, z: -120, h: 74, r: 320 }, // W Georgopol ridge
+    { x: -960, z: 740, h: 66, r: 300 },   // SW Primorsk hill
+    { x: 80, z: 1160, h: 62, r: 300 },    // S Sosnovka peninsula peak
+    { x: 1150, z: 760, h: 72, r: 310 },   // SE Mylta ridge
+    { x: 1260, z: -110, h: 56, r: 250 }   // E High ridge
+  ];
+
+  function getIslandCoastRadius(angle) {
+    // Organic Erangel-like coastline with headlands & southern coves
+    return 1580
+      + Math.sin(angle * 3.0 + 0.5) * 125
+      + Math.cos(angle * 5.0 - 0.8) * 78
+      + Math.sin(angle * 2.0 + 1.1) * 95
+      + Math.cos(angle * 7.0 + 0.3) * 42;
+  }
+
+  function getTownBlend(x, z) {
+    // Keeps all 49 real Kushinagar buildings (x:-284..749, z:-761..393) on pure flat green grass
+    const outX = Math.max(0, -350 - x, x - 820);
+    const outZ = Math.max(0, -830 - z, z - 460);
+    const outD = Math.hypot(outX, outZ);
+    if (outD <= 0) return 0;
+    if (outD >= 220) return 1;
+    const u = outD / 220;
+    return u * u * (3 - 2 * u);
+  }
+
+  function getTerrainHeight(x, z) {
+    // 1. Preserve Ekana Stadium's 7ft raised plateau & smooth South ramp ("dalan")
+    const dx = x - TEMPLE_POS.x;
+    const dz = z - TEMPLE_POS.z;
+    const d = Math.hypot(dx, dz);
+    if (d <= PLATEAU_TOP_R) return PLATEAU_HEIGHT;
+    if (d < PLATEAU_OUTER_R) {
+      const u = (d - PLATEAU_TOP_R) / (PLATEAU_OUTER_R - PLATEAU_TOP_R);
+      const s = 1 - (u * u * (3 - 2 * u));
+      return PLATEAU_HEIGHT * s;
+    }
+
+    // 2. Central Kushinagar town stays cleanly flat (no floating buildings, exact original grass)
+    const townBlend = getTownBlend(x, z);
+    if (townBlend <= 0.0001) return 0;
+
+    // 3. Organic undulating hills & mountain peaks ("ucha nich") matching Erangel photo
+    let h = 0;
+    for (let i = 0; i < ERANGEL_PEAKS.length; i++) {
+      const pk = ERANGEL_PEAKS[i];
+      const pdx = x - pk.x, pdz = z - pk.z;
+      const distSq = pdx * pdx + pdz * pdz;
+      const sigmaSq = pk.r * pk.r;
+      if (distSq < sigmaSq * 4.5) {
+        h += pk.h * Math.exp(-distSq / (2 * sigmaSq));
+      }
+    }
+    // Gentle rolling countryside waves
+    const wave = (Math.sin(x * 0.0042) * Math.cos(z * 0.0038) + Math.sin((x + z) * 0.0029) * 0.65 + 1.0) * 6.5;
+    h = (h + wave) * townBlend;
+
+    // 4. Organic island coastline drop into deep Erangel teal ocean (y = -2.0m water level)
+    const angle = Math.atan2(z, x);
+    const coastR = getIslandCoastRadius(angle);
+    const distFromOrigin = Math.hypot(x, z);
+    const landMargin = distFromOrigin - (coastR - 170);
+    if (landMargin > 0) {
+      const t = clamp(landMargin / 340, 0, 1);
+      const st = t * t * (3 - 2 * t);
+      h = lerp(h, -16.0, st);
+    }
+    return h;
+  }
 
   function latLngToXZ(lat, lng) {
     return {
@@ -711,7 +940,7 @@ function initGame() {
 
   // Sky Gradient Dome (ShaderMaterial writes raw values, kept natural daylight)
   (function buildSkyDome() {
-    const skyGeo = new THREE.SphereGeometry(2100, 28, 16);
+    const skyGeo = new THREE.SphereGeometry(15000, 28, 16);
     const skyMat = new THREE.ShaderMaterial({
       side: THREE.BackSide,
       depthWrite: false,
@@ -764,7 +993,7 @@ function initGame() {
         m.position.set((p - 1.2) * 14, (p === 1 ? 3 : 0), (p % 2 === 0 ? 4 : -4));
         g.add(m);
       }
-      g.position.set((Math.random() - 0.5) * 1300, 145 + Math.random() * 55, (Math.random() - 0.5) * 1300);
+      g.position.set((Math.random() - 0.5) * 4800, 900 + Math.random() * 140, (Math.random() - 0.5) * 4800);
       cloudsGroup.add(g);
     }
     scene.add(cloudsGroup);
@@ -867,29 +1096,111 @@ function initGame() {
   const groundTex = createGroundTexture();
   const windowTex = createWindowTexture();
 
-  // Single unified green grass ground plane covering the entire world & horizon
-  const ground = new THREE.Mesh(
-    new THREE.PlaneGeometry(7600, 7600),
-    new THREE.MeshLambertMaterial({ map: groundTex, color: lc(0xffffff) })
-  );
-  ground.rotation.x = -Math.PI / 2;
-  ground.receiveShadow = true;
-  ground.renderOrder = 0;
-  scene.add(ground);
+  // Sculpted Erangel-style 3D vertex-colored island terrain + deep teal-blue ocean
+  (function buildErangelOceanAndIsland() {
+    // 1. Deep moody teal ocean canvas texture (matches Erangel sea around the island)
+    const oc = document.createElement("canvas");
+    oc.width = 512; oc.height = 512;
+    const octx = oc.getContext("2d");
+    const grad = octx.createRadialGradient(256, 256, 18, 256, 256, 256);
+    grad.addColorStop(0.0, "#2b6070");
+    grad.addColorStop(0.28, "#1e4b5b");
+    grad.addColorStop(0.62, "#133240");
+    grad.addColorStop(1.0, "#0c222e");
+    octx.fillStyle = grad;
+    octx.fillRect(0, 0, 512, 512);
+    const oceanTex = new THREE.CanvasTexture(oc);
+    if (oceanTex.encoding !== undefined) oceanTex.encoding = THREE.sRGBEncoding;
 
-  // Subtle golden boundary edge pillars around PLAY_LIMIT
+    const ocean = new THREE.Mesh(
+      new THREE.PlaneGeometry(28000, 28000),
+      new THREE.MeshStandardMaterial({
+        map: oceanTex, color: lc(0xffffff), roughness: 0.36, metalness: 0.22
+      })
+    );
+    ocean.rotation.x = -Math.PI / 2;
+    ocean.position.y = -2.0;
+    ocean.renderOrder = -1;
+    scene.add(ocean);
+
+    // 2. Single solid sculpted island terrain mesh (zero overlapping patches / zero grass flicker)
+    const size = 4100;
+    const segs = 124;
+    const tGeo = new THREE.PlaneGeometry(size, size, segs, segs);
+    tGeo.rotateX(-Math.PI / 2);
+
+    const pos = tGeo.attributes.position;
+    const uv = tGeo.attributes.uv;
+    const colors = new Float32Array(pos.count * 3);
+
+    const colTown = new THREE.Color(lc(0xffffff));    // exact original pure lush green grass
+    const colForest = new THREE.Color(lc(0x91a37b));  // rich Erangel olive-forest rolling hills
+    const colSlope = new THREE.Color(lc(0x9e9577));   // earthy mountain slope
+    const colRock = new THREE.Color(lc(0xc2b7a0));    // sunlit rocky peak ridges
+    const colSand = new THREE.Color(lc(0xd9caa2));    // warm coastal beach sand
+    const colSeabed = new THREE.Color(lc(0x214554));  // dark teal submerged floor
+    const tmpCol = new THREE.Color();
+
+    for (let i = 0; i < pos.count; i++) {
+      const wx = pos.getX(i);
+      const wz = pos.getZ(i);
+      const wy = getTerrainHeight(wx, wz);
+      pos.setY(i, wy);
+
+      // Match exact world-space grass texel scale (groundTex already repeats 96x)
+      uv.setXY(i, wx / 7600, wz / 7600);
+
+      const tb = getTownBlend(wx, wz);
+      if (wy < -2.4) {
+        const st = clamp((-2.4 - wy) / 5.0, 0, 1);
+        tmpCol.copy(colSand).lerp(colSeabed, st);
+      } else if (wy < 1.8 && tb > 0.5 && Math.hypot(wx, wz) > 1050) {
+        const bt = clamp((1.8 - wy) / 4.2, 0, 1);
+        tmpCol.copy(colForest).lerp(colSand, bt);
+      } else if (tb <= 0.01) {
+        tmpCol.copy(colTown);
+      } else {
+        const ht = clamp(wy / 24, 0, 1);
+        const rt = clamp((wy - 22) / 34, 0, 1);
+        const pk = clamp((wy - 48) / 36, 0, 1);
+        tmpCol.copy(colTown).lerp(colForest, clamp(tb * 0.72 + ht * 0.35, 0, 1));
+        tmpCol.lerp(colSlope, rt * 0.78);
+        tmpCol.lerp(colRock, pk * 0.85);
+      }
+      colors[i * 3] = tmpCol.r;
+      colors[i * 3 + 1] = tmpCol.g;
+      colors[i * 3 + 2] = tmpCol.b;
+    }
+
+    tGeo.setAttribute("color", new THREE.BufferAttribute(colors, 3));
+    tGeo.computeVertexNormals();
+
+    const terrainMat = new THREE.MeshLambertMaterial({
+      map: groundTex,
+      vertexColors: true,
+      color: lc(0xffffff)
+    });
+    const ground = new THREE.Mesh(tGeo, terrainMat);
+    ground.receiveShadow = true;
+    ground.renderOrder = 0;
+    scene.add(ground);
+  })();
+
+  // Subtle golden boundary edge pillars around PLAY_LIMIT (only on dry land)
   (function buildBoundaryFence() {
     const postGeo = new THREE.BoxGeometry(1.4, 2.6, 1.4);
     const postMat = new THREE.MeshStandardMaterial({ color: lc(0xc7953e), roughness: 0.65 });
     const step = 100;
     const coords = [];
     for (let i = -PLAY_LIMIT; i <= PLAY_LIMIT; i += step) {
-      coords.push([i, -PLAY_LIMIT], [i, PLAY_LIMIT], [-PLAY_LIMIT, i], [PLAY_LIMIT, i]);
+      [[i, -PLAY_LIMIT], [i, PLAY_LIMIT], [-PLAY_LIMIT, i], [PLAY_LIMIT, i]].forEach(([px, pz]) => {
+        if (getTerrainHeight(px, pz) > -1.0) coords.push([px, pz]);
+      });
     }
     const im = new THREE.InstancedMesh(postGeo, postMat, coords.length);
     const dummy = new THREE.Object3D();
     coords.forEach(([bx, bz], k) => {
-      dummy.position.set(bx, 1.3, bz);
+      dummy.position.set(bx, getTerrainHeight(bx, bz) + 1.3, bz);
       dummy.updateMatrix();
       im.setMatrixAt(k, dummy.matrix);
     });
@@ -898,271 +1209,235 @@ function initGame() {
   })();
 
   // =========================================================================
-  // 4. GOLDEN BUDDHIST TEMPLE LANDMARK (Centerpiece)
+  // 4. EKANA STADIUM LANDMARK (Replaces Golden Temple at Centerpiece)
   // =========================================================================
   const templeColliders = [];
+  let colliders = [];
   const templeAnim = { flags: [], beacon: null, lotusWater: null };
 
-  function buildGoldenTempleLandmark() {
+  function buildEkanaStadiumLandmark() {
+    // 1. Raised ~100m lush green hill / mini-mountain plateau (7ft tall with smooth 360° slope)
+    const hillSegsR = 26;
+    const hillSegsA = 72;
+    const hillMaxR = PLATEAU_OUTER_R + 1.5;
+    const hillPos = [];
+    const hillUvs = [];
+    const hillCols = [];
+    const hillIdx = [];
+    const topCol = lc(0xffffff);
+    const slopeCol = lc(0xe3ead4); // subtle grassy slope shading for clear depth
+    const edgeCol = lc(0xffffff);
+
+    for (let ir = 0; ir <= hillSegsR; ir++) {
+      const r = (ir / hillSegsR) * hillMaxR;
+      const isOuterLip = ir === hillSegsR;
+      for (let ia = 0; ia <= hillSegsA; ia++) {
+        const ang = (ia / hillSegsA) * Math.PI * 2;
+        const lx = Math.cos(ang) * r;
+        const lz = Math.sin(ang) * r;
+        const wx = TEMPLE_POS.x + lx;
+        const wz = TEMPLE_POS.z + lz;
+        const y = isOuterLip ? -0.04 : (getTerrainHeight(wx, wz) + 0.02);
+        hillPos.push(lx, y, lz);
+        // Match world-space grass texture repeat scale (groundTex already repeats 96x)
+        hillUvs.push(wx / 7600, wz / 7600);
+        if (r <= PLATEAU_TOP_R) {
+          hillCols.push(topCol.r, topCol.g, topCol.b);
+        } else if (isOuterLip) {
+          hillCols.push(edgeCol.r, edgeCol.g, edgeCol.b);
+        } else {
+          const u = clamp((r - PLATEAU_TOP_R) / (PLATEAU_OUTER_R - PLATEAU_TOP_R), 0, 1);
+          const w = Math.sin(u * Math.PI);
+          hillCols.push(
+            lerp(topCol.r, slopeCol.r, w),
+            lerp(topCol.g, slopeCol.g, w),
+            lerp(topCol.b, slopeCol.b, w)
+          );
+        }
+      }
+    }
+    const stride = hillSegsA + 1;
+    for (let ir = 0; ir < hillSegsR; ir++) {
+      for (let ia = 0; ia < hillSegsA; ia++) {
+        const a = ir * stride + ia;
+        const b = a + 1;
+        const c = a + stride;
+        const d = c + 1;
+        hillIdx.push(a, c, b, b, c, d);
+      }
+    }
+    const hillGeo = new THREE.BufferGeometry();
+    hillGeo.setAttribute("position", new THREE.Float32BufferAttribute(hillPos, 3));
+    hillGeo.setAttribute("uv", new THREE.Float32BufferAttribute(hillUvs, 2));
+    hillGeo.setAttribute("color", new THREE.Float32BufferAttribute(hillCols, 3));
+    hillGeo.setIndex(hillIdx);
+    hillGeo.computeVertexNormals();
+
+    const hillMat = new THREE.MeshLambertMaterial({
+      map: groundTex,
+      vertexColors: true,
+      polygonOffset: true,
+      polygonOffsetFactor: -1,
+      polygonOffsetUnits: -1
+    });
+    const hillMesh = new THREE.Mesh(hillGeo, hillMat);
+    hillMesh.position.set(TEMPLE_POS.x, 0, TEMPLE_POS.z);
+    hillMesh.receiveShadow = true;
+    hillMesh.renderOrder = 1;
+    scene.add(hillMesh);
+
+    // 2. Wide paved South driveway ramp ("dalan") for walking & driving straight up to Ekana Stadium
+    const rampHalfW = 7.0;
+    const rampZStart = 54; // flat ground outside hill
+    const rampZEnd = 8;    // top plateau right at stadium south promenade
+    const rampSteps = 30;
+    const rPos = [], rIdx = [], cPos = [], cIdx = [];
+    for (let i = 0; i <= rampSteps; i++) {
+      const wz = lerp(rampZStart, rampZEnd, i / rampSteps);
+      const y = getTerrainHeight(TEMPLE_POS.x, wz) + 0.085;
+      rPos.push(TEMPLE_POS.x - rampHalfW, y, wz);
+      rPos.push(TEMPLE_POS.x + rampHalfW, y, wz);
+      cPos.push(TEMPLE_POS.x - (rampHalfW + 0.8), y - 0.015, wz);
+      cPos.push(TEMPLE_POS.x + (rampHalfW + 0.8), y - 0.015, wz);
+      if (i < rampSteps) {
+        const base = i * 2;
+        rIdx.push(base, base + 1, base + 2, base + 1, base + 3, base + 2);
+        cIdx.push(base, base + 1, base + 2, base + 1, base + 3, base + 2);
+      }
+    }
+    const rGeo = new THREE.BufferGeometry();
+    rGeo.setAttribute("position", new THREE.Float32BufferAttribute(rPos, 3));
+    rGeo.setIndex(rIdx);
+    rGeo.computeVertexNormals();
+    const rMat = new THREE.MeshLambertMaterial({
+      color: lc(0x4b5056),
+      polygonOffset: true,
+      polygonOffsetFactor: -4,
+      polygonOffsetUnits: -4
+    });
+    const rampMesh = new THREE.Mesh(rGeo, rMat);
+    rampMesh.receiveShadow = true;
+    rampMesh.renderOrder = 3;
+    scene.add(rampMesh);
+
+    const cGeo = new THREE.BufferGeometry();
+    cGeo.setAttribute("position", new THREE.Float32BufferAttribute(cPos, 3));
+    cGeo.setIndex(cIdx);
+    cGeo.computeVertexNormals();
+    const cMat = new THREE.MeshLambertMaterial({
+      color: lc(0xb8a382),
+      polygonOffset: true,
+      polygonOffsetFactor: -3,
+      polygonOffsetUnits: -3
+    });
+    const curbMesh = new THREE.Mesh(cGeo, cMat);
+    curbMesh.receiveShadow = true;
+    curbMesh.renderOrder = 2;
+    scene.add(curbMesh);
+
+    // Subtle dashed center stripes leading up the ramp
+    const rampDashMat = new THREE.MeshBasicMaterial({
+      color: lc(0xe3d8c2),
+      polygonOffset: true,
+      polygonOffsetFactor: -6,
+      polygonOffsetUnits: -6
+    });
+    for (let wz = rampZStart - 2; wz >= rampZEnd + 3; wz -= 6) {
+      const yA = getTerrainHeight(TEMPLE_POS.x, wz) + 0.105;
+      const yB = getTerrainHeight(TEMPLE_POS.x, wz - 2.8) + 0.105;
+      const dy = yB - yA;
+      const pitch = Math.atan2(dy, 2.8);
+      const dm = new THREE.Mesh(new THREE.PlaneGeometry(0.32, Math.hypot(2.8, dy)), rampDashMat);
+      dm.rotation.x = -Math.PI / 2 - pitch;
+      dm.position.set(TEMPLE_POS.x, (yA + yB) * 0.5, wz - 1.4);
+      dm.renderOrder = 4;
+      scene.add(dm);
+    }
+
+    // 3. Ekana Stadium group seated on top of the 7-foot raised plateau
     const group = new THREE.Group();
-    group.position.set(TEMPLE_POS.x, 0, TEMPLE_POS.z);
-
-    const sandstoneMat = new THREE.MeshStandardMaterial({ color: lc(0xc7b392), roughness: 0.90 });
-    const trimMat = new THREE.MeshStandardMaterial({ color: lc(0xb58942), roughness: 0.68 });
-    const ivoryMat = new THREE.MeshStandardMaterial({ color: lc(0xdcd1bc), roughness: 0.80 });
-    const teakMat = new THREE.MeshStandardMaterial({ color: lc(0x522e1b), roughness: 0.80 });
-    const goldMat = new THREE.MeshStandardMaterial({
-      color: lc(0xe0a220), metalness: 0.72, roughness: 0.28, emissive: lc(0x3a2000), emissiveIntensity: 0.16
-    });
-    const brightGoldMat = new THREE.MeshStandardMaterial({
-      color: lc(0xf0c24b), metalness: 0.78, roughness: 0.22, emissive: lc(0x4a2e00), emissiveIntensity: 0.18
-    });
-    const crimsonMat = new THREE.MeshStandardMaterial({ color: lc(0x8e2822), roughness: 0.72 });
-
-    // Courtyard paved base
-    const courtyard = new THREE.Mesh(new THREE.BoxGeometry(58, 0.24, 56), sandstoneMat);
-    courtyard.position.set(0, 0.12, 6);
-    courtyard.receiveShadow = true;
-    group.add(courtyard);
-
-    // Subtle red-sandstone ceremonial carpet runner from road to stairs
-    const runner = new THREE.Mesh(new THREE.BoxGeometry(7.2, 0.28, 28), crimsonMat);
-    runner.position.set(0, 0.14, 21);
-    runner.receiveShadow = true;
-    group.add(runner);
-
-    // Stepped platform plinth
-    const plinth1 = new THREE.Mesh(new THREE.BoxGeometry(26, 0.8, 30), sandstoneMat);
-    plinth1.position.set(0, 0.6, -2);
-    plinth1.castShadow = true; plinth1.receiveShadow = true;
-    group.add(plinth1);
-
-    const plinth2 = new THREE.Mesh(new THREE.BoxGeometry(22, 0.8, 25), trimMat);
-    plinth2.position.set(0, 1.35, -2);
-    plinth2.castShadow = true; plinth2.receiveShadow = true;
-    group.add(plinth2);
-
-    // Grand south entrance stairs
-    for (let s = 0; s < 5; s++) {
-      const step = new THREE.Mesh(new THREE.BoxGeometry(8.5, 0.34, 1.1), ivoryMat);
-      step.position.set(0, 0.32 + s * 0.3, 14.5 - s * 0.9);
-      step.receiveShadow = true;
-      group.add(step);
-    }
-
-    // Sanctuary Main Hall
-    const hall = new THREE.Mesh(new THREE.BoxGeometry(15.6, 6.2, 19.5), ivoryMat);
-    hall.position.set(0, 4.85, -2);
-    hall.castShadow = true; hall.receiveShadow = true;
-    group.add(hall);
-
-    // Ornamental exterior pillars
-    const pillarGeo = new THREE.CylinderGeometry(0.42, 0.5, 6.2, 10);
-    for (let i = -3; i <= 3; i += 2) {
-      for (const sx of [-9.2, 9.2]) {
-        const p = new THREE.Mesh(pillarGeo, ivoryMat);
-        p.position.set(sx, 4.85, -2 + i * 2.9);
-        p.castShadow = true;
-        group.add(p);
-        const cap = new THREE.Mesh(new THREE.CylinderGeometry(0.65, 0.45, 0.55, 10), goldMat);
-        cap.position.set(sx, 7.9, -2 + i * 2.9);
-        group.add(cap);
-      }
-    }
-
-    // Entrance carved archway & warm sanctuary doorway
-    const doorFrame = new THREE.Mesh(new THREE.BoxGeometry(6.2, 4.8, 0.7), goldMat);
-    doorFrame.position.set(0, 4.1, 7.9);
-    group.add(doorFrame);
-    const doorVoid = new THREE.Mesh(
-      new THREE.BoxGeometry(4.0, 3.8, 0.8),
-      new THREE.MeshBasicMaterial({ color: lc(0xffc663) })
-    );
-    doorVoid.position.set(0, 3.65, 7.95);
-    group.add(doorVoid);
-    const gable = new THREE.Mesh(new THREE.ConeGeometry(4.4, 3.4, 4), brightGoldMat);
-    gable.rotation.y = Math.PI / 4;
-    gable.position.set(0, 8.1, 8.1);
-    group.add(gable);
-
-    // Tiered Golden Roofs
-    const roofSpecs = [
-      { w: 22.8, h: 3.1, d: 26.8, y: 9.2 },
-      { w: 17.6, h: 2.9, d: 21.0, y: 11.7 },
-      { w: 12.6, h: 2.5, d: 15.2, y: 13.9 }
-    ];
-    roofSpecs.forEach((r) => {
-      const m = new THREE.Mesh(new THREE.BoxGeometry(r.w, r.h * 0.45, r.d), goldMat);
-      m.position.set(0, r.y - 0.5, -2);
-      m.castShadow = true; m.receiveShadow = true;
-      group.add(m);
-      const slope = new THREE.Mesh(new THREE.ConeGeometry(Math.max(r.w, r.d) * 0.68, r.h, 4), r.y > 12 ? brightGoldMat : goldMat);
-      slope.rotation.y = Math.PI / 4;
-      slope.scale.set(r.w / Math.max(r.w, r.d), 1, r.d / Math.max(r.w, r.d));
-      slope.position.set(0, r.y + r.h * 0.25, -2);
-      slope.castShadow = true;
-      group.add(slope);
-    });
-
-    // Central Golden Chedi / Stupa Spire
-    const domeBase = new THREE.Mesh(new THREE.CylinderGeometry(4.6, 5.2, 1.4, 20), trimMat);
-    domeBase.position.set(0, 15.4, -2);
-    group.add(domeBase);
-    const dome = new THREE.Mesh(
-      new THREE.SphereGeometry(4.1, 20, 14, 0, Math.PI * 2, 0, Math.PI * 0.62),
-      brightGoldMat
-    );
-    dome.position.set(0, 16.0, -2);
-    dome.castShadow = true;
-    group.add(dome);
-    const spire = new THREE.Mesh(new THREE.ConeGeometry(1.7, 9.2, 16), brightGoldMat);
-    spire.position.set(0, 23.0, -2);
-    spire.castShadow = true;
-    group.add(spire);
-    // Decorative spire rings
-    for (let r = 0; r < 5; r++) {
-      const ring = new THREE.Mesh(
-        new THREE.TorusGeometry(1.4 - r * 0.22, 0.14, 8, 16),
-        goldMat
-      );
-      ring.rotation.x = Math.PI / 2;
-      ring.position.set(0, 19.6 + r * 0.9, -2);
-      group.add(ring);
-    }
-
-    // Twin Golden Entrance Stupas
-    [-16, 16].forEach((sx) => {
-      const b = new THREE.Mesh(new THREE.CylinderGeometry(2.6, 3.1, 1.5, 16), ivoryMat);
-      b.position.set(sx, 0.9, 15);
-      b.castShadow = true; b.receiveShadow = true;
-      group.add(b);
-      const st = new THREE.Mesh(new THREE.SphereGeometry(2.1, 14, 10, 0, Math.PI * 2, 0, Math.PI * 0.65), goldMat);
-      st.position.set(sx, 1.8, 15);
-      st.castShadow = true;
-      group.add(st);
-      const sp = new THREE.Mesh(new THREE.ConeGeometry(0.65, 3.8, 12), brightGoldMat);
-      sp.position.set(sx, 4.9, 15);
-      group.add(sp);
-
-      templeColliders.push({
-        minX: TEMPLE_POS.x + sx - 3.1,
-        maxX: TEMPLE_POS.x + sx + 3.1,
-        minZ: TEMPLE_POS.z + 15 - 3.1,
-        maxZ: TEMPLE_POS.z + 15 + 3.1,
-        height: 6,
-        isTemple: true
-      });
-    });
-
-    // Entrance Torana (ceremonial archway gate)
-    const gateZ = 31;
-    [-6.2, 6.2].forEach((gx) => {
-      const gp = new THREE.Mesh(new THREE.BoxGeometry(1.4, 7.6, 1.4), sandstoneMat);
-      gp.position.set(gx, 3.8, gateZ);
-      gp.castShadow = true;
-      group.add(gp);
-      const gCap = new THREE.Mesh(new THREE.ConeGeometry(1.3, 1.8, 4), goldMat);
-      gCap.rotation.y = Math.PI / 4;
-      gCap.position.set(gx, 8.4, gateZ);
-      group.add(gCap);
-      templeColliders.push({
-        minX: TEMPLE_POS.x + gx - 0.85,
-        maxX: TEMPLE_POS.x + gx + 0.85,
-        minZ: TEMPLE_POS.z + gateZ - 0.85,
-        maxZ: TEMPLE_POS.z + gateZ + 0.85,
-        height: 8.5,
-        isTemple: true
-      });
-    });
-    const lintel1 = new THREE.Mesh(new THREE.BoxGeometry(15.6, 0.9, 1.2), trimMat);
-    lintel1.position.set(0, 6.8, gateZ);
-    group.add(lintel1);
-    const lintel2 = new THREE.Mesh(new THREE.BoxGeometry(13.8, 0.75, 0.9), goldMat);
-    lintel2.position.set(0, 7.9, gateZ);
-    group.add(lintel2);
-
-    // Prayer flag lines flanking courtyard
-    const flagColors = [0x2b6cb0, 0xede6d6, 0xb82e2e, 0x2f7d52, 0xdeab33];
-    const flagGeo = new THREE.PlaneGeometry(0.95, 0.65);
-    [[-16, 15, -10.5, 4], [16, 15, 10.5, 4]].forEach(([x1, z1, x2, z2]) => {
-      for (let i = 0; i < 9; i++) {
-        const t = i / 8;
-        const fm = new THREE.Mesh(
-          flagGeo,
-          new THREE.MeshBasicMaterial({ color: lc(flagColors[i % flagColors.length]), side: THREE.DoubleSide })
-        );
-        fm.position.set(lerp(x1, x2, t), 5.6 - Math.sin(t * Math.PI) * 0.9, lerp(z1, z2, t));
-        fm.rotation.y = Math.atan2(x2 - x1, z2 - z1) + Math.PI / 2;
-        group.add(fm);
-        templeAnim.flags.push({ mesh: fm, phase: i * 0.6 + x1 });
-      }
-    });
-
-    // Flanking serene Lotus Reflection Pool (east side of courtyard)
-    const rim = new THREE.Mesh(new THREE.BoxGeometry(18, 0.45, 22), sandstoneMat);
-    rim.position.set(38, 0.16, 2);
-    group.add(rim);
-    const waterMat = new THREE.MeshStandardMaterial({
-      color: lc(0x247a8f), roughness: 0.18, metalness: 0.35, transparent: true, opacity: 0.90
-    });
-    const water = new THREE.Mesh(new THREE.PlaneGeometry(15.6, 19.6), waterMat);
-    water.rotation.x = -Math.PI / 2;
-    water.position.set(38, 0.4, 2);
-    group.add(water);
-    templeAnim.lotusWater = water;
-    // Pink lotus pads
-    const padMat = new THREE.MeshLambertMaterial({ color: lc(0x2b6e3f) });
-    const bloomMat = new THREE.MeshBasicMaterial({ color: lc(0xe07b96) });
-    for (let i = 0; i < 10; i++) {
-      const lx = 38 + (Math.sin(i * 2.1) * 5.2);
-      const lz = 2 + (Math.cos(i * 1.7) * 7.2);
-      const pad = new THREE.Mesh(new THREE.CylinderGeometry(0.85, 0.85, 0.06, 10), padMat);
-      pad.position.set(lx, 0.43, lz);
-      group.add(pad);
-      if (i % 2 === 0) {
-        const bl = new THREE.Mesh(new THREE.ConeGeometry(0.32, 0.42, 6), bloomMat);
-        bl.rotation.x = Math.PI;
-        bl.position.set(lx, 0.56, lz);
-        group.add(bl);
-      }
-    }
-
-    // Subtle temple lantern glow
-    const templeGlow = new THREE.PointLight(lc(0xffb84d), 0.95, 30);
-    templeGlow.position.set(0, 5.5, 11);
-    group.add(templeGlow);
-
-    // Floating landmark diamond beacon high above spire
-    const beacon = new THREE.Mesh(
-      new THREE.OctahedronGeometry(1.6, 0),
-      new THREE.MeshBasicMaterial({ color: lc(0xf0c24b), transparent: true, opacity: 0.85 })
-    );
-    beacon.position.set(0, 32, -2);
-    group.add(beacon);
-    templeAnim.beacon = beacon;
-
+    group.position.set(TEMPLE_POS.x, PLATEAU_HEIGHT, TEMPLE_POS.z);
     scene.add(group);
 
-    // Main sanctuary collider
-    templeColliders.push({
-      minX: TEMPLE_POS.x - 10.6,
-      maxX: TEMPLE_POS.x + 10.6,
-      minZ: TEMPLE_POS.z - 15.2,
-      maxZ: TEMPLE_POS.z + 11.2,
-      height: 24,
-      isTemple: true
-    });
-    // Lotus pond collider (keep car/player from walking straight through pool)
-    templeColliders.push({
-      minX: TEMPLE_POS.x + 30.2,
-      maxX: TEMPLE_POS.x + 45.8,
-      minZ: TEMPLE_POS.z - 8.2,
-      maxZ: TEMPLE_POS.z + 12.2,
-      height: 0.8,
-      isTemple: true
-    });
+    // Three-box octagon-style collider matching a ~74m round stadium footprint
+    const addStadiumColliders = (halfSpanX, halfSpanZ) => {
+      templeColliders.length = 0;
+      const hx = halfSpanX * 0.90;
+      const hz = halfSpanZ * 0.90;
+      const coreX = halfSpanX * 0.72;
+      const coreZ = halfSpanZ * 0.72;
+      const wideX = halfSpanX * 0.44;
+      const wideZ = halfSpanZ * 0.44;
+      [
+        { minX: -coreX, maxX: coreX, minZ: -coreZ, maxZ: coreZ },
+        { minX: -hx, maxX: hx, minZ: -wideZ, maxZ: wideZ },
+        { minX: -wideX, maxX: wideX, minZ: -hz, maxZ: hz }
+      ].forEach((b) => {
+        templeColliders.push({
+          minX: TEMPLE_POS.x + b.minX,
+          maxX: TEMPLE_POS.x + b.maxX,
+          minZ: TEMPLE_POS.z + b.minZ,
+          maxZ: TEMPLE_POS.z + b.maxZ,
+          height: 18,
+          isTemple: true
+        });
+      });
+      colliders = templeColliders.slice().concat(colliders.filter((c) => !c.isTemple));
+    };
+
+    // Initial placeholder footprint until GLB finishes loading
+    addStadiumColliders(37, 37);
+
+    if (THREE.GLTFLoader) {
+      const loader = new THREE.GLTFLoader();
+      loader.load(
+        "./ekana_stadium_low_poly_lucknow_city_game_asset.glb",
+        (gltf) => {
+          const model = gltf.scene;
+          model.position.set(0, 0, 0);
+          model.rotation.set(0, 0, 0);
+          model.scale.setScalar(1);
+          model.updateMatrixWorld(true);
+
+          const rawBox = new THREE.Box3().setFromObject(model);
+          const rawSize = new THREE.Vector3();
+          rawBox.getSize(rawSize);
+          const maxHoriz = Math.max(rawSize.x, rawSize.z) || 1;
+          const targetSpan = 74;
+          const scaleFactor = targetSpan / maxHoriz;
+          model.scale.setScalar(scaleFactor);
+          model.updateMatrixWorld(true);
+
+          const scaledBox = new THREE.Box3().setFromObject(model);
+          const scaledCenter = new THREE.Vector3();
+          const scaledSize = new THREE.Vector3();
+          scaledBox.getCenter(scaledCenter);
+          scaledBox.getSize(scaledSize);
+
+          // Center horizontally on TEMPLE_POS and sit cleanly just above grass (avoids Z-fighting)
+          model.position.x -= scaledCenter.x;
+          model.position.z -= scaledCenter.z;
+          model.position.y += 0.04 - scaledBox.min.y;
+
+          model.traverse((obj) => {
+            if (obj.isMesh) {
+              obj.castShadow = true;
+              obj.receiveShadow = true;
+            }
+          });
+
+          group.add(model);
+          addStadiumColliders(scaledSize.x * 0.5, scaledSize.z * 0.5);
+          showToast("Ekana Stadium loaded!", 1800);
+        },
+        undefined,
+        () => {
+          showToast("Could not load Ekana Stadium model", 2200);
+        }
+      );
+    }
   }
-  buildGoldenTempleLandmark();
+  buildEkanaStadiumLandmark();
 
   // =========================================================================
   // 5. WORLD DATA LAYER (Roads, Buildings, Water, Greens, Trees, Colliders)
@@ -1170,8 +1445,7 @@ function initGame() {
   let worldGroup = new THREE.Group();
   scene.add(worldGroup);
 
-  let colliders = [];
-  let namedLandmarks = [{ name: "Golden Temple", x: TEMPLE_POS.x, z: TEMPLE_POS.z, isTemple: true }];
+  let namedLandmarks = [{ name: "Ekana Stadium", x: TEMPLE_POS.x, z: TEMPLE_POS.z, isTemple: true }];
   let mapData = {
     source: "geojson",
     roads: [],
@@ -1213,6 +1487,32 @@ function initGame() {
   }
 
   function buildRibbonGeometry(points, width, yOffset) {
+    // Subdivide segments crossing the stadium hill so roads conform smoothly over the slope
+    const dense = [];
+    for (let i = 0; i < points.length; i++) {
+      dense.push(points[i]);
+      if (i < points.length - 1) {
+        const a = points[i], b = points[i + 1];
+        const segLen = Math.hypot(b.x - a.x, b.z - a.z);
+        const midX = (a.x + b.x) * 0.5, midZ = (a.z + b.z) * 0.5;
+        const nearHill = Math.hypot(midX - TEMPLE_POS.x, midZ - TEMPLE_POS.z) < (PLATEAU_OUTER_R + segLen * 0.5 + 8);
+        const onOuterTerrain = getTownBlend(midX, midZ) > 0.05 || getTownBlend(a.x, a.z) > 0.05 || getTownBlend(b.x, b.z) > 0.05;
+        if (nearHill && segLen > 5) {
+          const subs = Math.min(20, Math.ceil(segLen / 4));
+          for (let s = 1; s < subs; s++) {
+            const t = s / subs;
+            dense.push({ x: lerp(a.x, b.x, t), z: lerp(a.z, b.z, t) });
+          }
+        } else if (onOuterTerrain && segLen > 24) {
+          const subs = Math.min(24, Math.ceil(segLen / 22));
+          for (let s = 1; s < subs; s++) {
+            const t = s / subs;
+            dense.push({ x: lerp(a.x, b.x, t), z: lerp(a.z, b.z, t) });
+          }
+        }
+      }
+    }
+
     const halfW = width * 0.5;
     const positions = [];
     const normals = [];
@@ -1220,10 +1520,10 @@ function initGame() {
     const indices = [];
     let dist = 0;
 
-    for (let i = 0; i < points.length; i++) {
-      const p = points[i];
-      const prev = points[Math.max(0, i - 1)];
-      const next = points[Math.min(points.length - 1, i + 1)];
+    for (let i = 0; i < dense.length; i++) {
+      const p = dense[i];
+      const prev = dense[Math.max(0, i - 1)];
+      const next = dense[Math.min(dense.length - 1, i + 1)];
       let tx = next.x - prev.x;
       let tz = next.z - prev.z;
       const tLen = Math.hypot(tx, tz) || 1;
@@ -1233,12 +1533,14 @@ function initGame() {
 
       if (i > 0) dist += Math.hypot(p.x - prev.x, p.z - prev.z);
 
-      positions.push(p.x + nx * halfW, yOffset, p.z + nz * halfW);
-      positions.push(p.x - nx * halfW, yOffset, p.z - nz * halfW);
+      const lx = p.x + nx * halfW, lz = p.z + nz * halfW;
+      const rx = p.x - nx * halfW, rz = p.z - nz * halfW;
+      positions.push(lx, getTerrainHeight(lx, lz) + yOffset, lz);
+      positions.push(rx, getTerrainHeight(rx, rz) + yOffset, rz);
       normals.push(0, 1, 0, 0, 1, 0);
       uvs.push(0, dist * 0.12, 1, dist * 0.12);
 
-      if (i < points.length - 1) {
+      if (i < dense.length - 1) {
         const base = i * 2;
         indices.push(base, base + 1, base + 2, base + 1, base + 3, base + 2);
       }
@@ -1249,6 +1551,7 @@ function initGame() {
     geo.setAttribute("normal", new THREE.Float32BufferAttribute(normals, 3));
     geo.setAttribute("uv", new THREE.Float32BufferAttribute(uvs, 2));
     geo.setIndex(indices);
+    geo.computeVertexNormals();
     return geo;
   }
 
@@ -1356,7 +1659,8 @@ function initGame() {
             const dash = new THREE.Mesh(new THREE.PlaneGeometry(0.28, 3.8), dashMat);
             dash.rotation.x = -Math.PI / 2;
             dash.rotation.z = -yaw;
-            dash.position.set(a.x + dx * d, y + 0.022, a.z + dz * d);
+            const dashX = a.x + dx * d, dashZ = a.z + dz * d;
+            dash.position.set(dashX, getTerrainHeight(dashX, dashZ) + y + 0.022, dashZ);
             dash.renderOrder = 7;
             worldGroup.add(dash);
           }
@@ -1384,7 +1688,7 @@ function initGame() {
     });
 
     const acceptedBuildings = [];
-    namedLandmarks = [{ name: "Golden Temple", x: TEMPLE_POS.x, z: TEMPLE_POS.z, isTemple: true }];
+    namedLandmarks = [{ name: "Ekana Stadium", x: TEMPLE_POS.x, z: TEMPLE_POS.z, isTemple: true }];
 
     data.buildings.forEach((b, idx) => {
       if (b.points.length < 3) return;
@@ -1473,8 +1777,9 @@ function initGame() {
 
     function isSafeForTree(x, z, minRoadPad) {
       if (Math.abs(x) > PLAY_LIMIT - 8 || Math.abs(z) > PLAY_LIMIT - 8) return false;
-      // Keep temple front plaza & stairs clear
-      if (x > -24 && x < 24 && z > -50 && z < 26) return false;
+      // Keep Ekana Stadium plateau area & paved South ramp ("dalan") clear
+      if (x > -42 && x < 42 && z > -72 && z < 16) return false;
+      if (x > -10 && x < 10 && z >= 16 && z < 58) return false;
       // Buildings check
       for (let i = 0; i < buildings.length; i++) {
         const b = buildings[i];
@@ -1501,10 +1806,7 @@ function initGame() {
       return true;
     }
 
-    // Avenue trees flanking the Golden Temple entrance
-    for (let z = -12; z <= 14; z += 11) {
-      [-23, 23].forEach((tx) => positions.push({ x: tx, z, scale: 1.05 + Math.random() * 0.25, style: 1 }));
-    }
+    // Keep Ekana Stadium footprint clear of trees
 
     // Roadside trees
     const maxRoadTrees = 280;
@@ -1578,7 +1880,8 @@ function initGame() {
     if (positions.length > 0) {
       const trunkIM = new THREE.InstancedMesh(trunkGeo, trunkMat, positions.length);
       positions.forEach((p, idx) => {
-        dummy.position.set(p.x, 1.8 * p.scale, p.z);
+        const ty = getTerrainHeight(p.x, p.z);
+        dummy.position.set(p.x, ty + 1.8 * p.scale, p.z);
         dummy.rotation.set(0, idx * 1.1, 0);
         dummy.scale.setScalar(p.scale);
         dummy.updateMatrix();
@@ -1591,7 +1894,8 @@ function initGame() {
     if (roundTrees.length > 0) {
       const crownIM = new THREE.InstancedMesh(roundCrownGeo, crownMat, roundTrees.length);
       roundTrees.forEach((p, idx) => {
-        dummy.position.set(p.x, 4.9 * p.scale, p.z);
+        const ty = getTerrainHeight(p.x, p.z);
+        dummy.position.set(p.x, ty + 4.9 * p.scale, p.z);
         dummy.rotation.set(idx * 0.4, idx * 1.3, 0);
         dummy.scale.set(p.scale * 1.08, p.scale * 0.88, p.scale * 1.05);
         dummy.updateMatrix();
@@ -1608,7 +1912,8 @@ function initGame() {
     if (ashokaTrees.length > 0) {
       const coneIM = new THREE.InstancedMesh(coneCrownGeo, crownMat, ashokaTrees.length);
       ashokaTrees.forEach((p, idx) => {
-        dummy.position.set(p.x, 5.4 * p.scale, p.z);
+        const ty = getTerrainHeight(p.x, p.z);
+        dummy.position.set(p.x, ty + 5.4 * p.scale, p.z);
         dummy.rotation.set(0, idx * 0.9, 0);
         dummy.scale.set(p.scale, p.scale * 1.08, p.scale);
         dummy.updateMatrix();
@@ -1762,9 +2067,9 @@ function initGame() {
   // 8. THIRD-PERSON PLAYER CHARACTER & DRIVABLE CAR
   // =========================================================================
   const player = {
-    x: 0, y: 0, z: 10,
+    x: 0, y: getTerrainHeight(0, 52), z: 52,
     vx: 0, vy: 0, vz: 0,
-    yaw: Math.PI, // Facing North (-Z) toward the Golden Temple!
+    yaw: Math.PI, // Facing North (-Z) straight up the ramp toward Ekana Stadium!
     onGround: true,
     animPhase: 0,
     radius: 0.48,
@@ -1940,11 +2245,19 @@ function initGame() {
             rightLeg: capture("RightLeg")
           };
 
+          // Capture rest skeleton while model is still detached at neutral identity rotation (0,0,0)
+          const neutralDstRest = captureRestSkeleton(model);
+
           player.glb = model;
           player.bones = bones;
+          player.mixer = new THREE.AnimationMixer(model);
+          player.actions = {};
+          player.activeActionName = null;
+          player.hasLocomotion = false;
           player.parts.fallbackGroup.visible = false;
           g.add(model);
-          showToast("Cyber character loaded!", 1800);
+          showToast("Cyber character loaded!", 1600);
+          loadFemaleLocomotionPack(neutralDstRest);
         },
         undefined,
         () => {
@@ -1953,6 +2266,270 @@ function initGame() {
       );
     }
   })();
+
+  // =========================================================================
+  // 7b. MIXAMO FBX LOCOMOTION PACK RETARGETING -> CYBER GLB SKELETON
+  // =========================================================================
+  function stripBonePrefix(name) {
+    return (name || "").replace(/^mixamorig\d*:/i, "").replace(/_\d+$/, "");
+  }
+
+  const LOCOMOTION_PRIMARY_CHILD = {
+    Hips: "Spine",
+    Spine: "Spine1",
+    Spine1: "Spine2",
+    Spine2: "Neck",
+    Neck: "Head",
+    LeftShoulder: "LeftArm",
+    LeftArm: "LeftForeArm",
+    LeftForeArm: "LeftHand",
+    RightShoulder: "RightArm",
+    RightArm: "RightForeArm",
+    RightForeArm: "RightHand",
+    LeftUpLeg: "LeftLeg",
+    LeftLeg: "LeftFoot",
+    LeftFoot: "LeftToeBase",
+    RightUpLeg: "RightLeg",
+    RightLeg: "RightFoot",
+    RightFoot: "RightToeBase"
+  };
+
+  function captureRestSkeleton(root) {
+    root.updateMatrixWorld(true);
+    const byBase = {};
+    const ordered = [];
+    root.traverse((obj) => {
+      if (!obj.isBone || !obj.name) return;
+      const base = stripBonePrefix(obj.name);
+      if (!base || byBase[base]) return;
+      const worldQ = new THREE.Quaternion();
+      const worldP = new THREE.Vector3();
+      obj.getWorldQuaternion(worldQ);
+      obj.getWorldPosition(worldP);
+      let depth = 0;
+      let cur = obj.parent;
+      while (cur) { if (cur.isBone) depth++; cur = cur.parent; }
+      const info = {
+        bone: obj,
+        base,
+        depth,
+        restWorldQ: worldQ,
+        restWorldP: worldP,
+        restLocalP: obj.position.clone()
+      };
+      byBase[base] = info;
+      ordered.push(info);
+    });
+    ordered.sort((a, b) => a.depth - b.depth);
+    const rootParentWorldQ = new THREE.Quaternion();
+    if (byBase["Hips"] && byBase["Hips"].bone.parent) {
+      byBase["Hips"].bone.parent.getWorldQuaternion(rootParentWorldQ);
+    }
+    return { byBase, ordered, rootParentWorldQ };
+  }
+
+  function retargetFbxClipToGlb(clipName, fbxObj, fbxClip, dstRest) {
+    if (!fbxClip || !fbxClip.duration || fbxClip.duration <= 0) return null;
+
+    // Reset FBX bones to neutral bind pose before capturing source rest transforms
+    fbxObj.position.set(0, 0, 0);
+    fbxObj.rotation.set(0, 0, 0);
+    const srcRest = captureRestSkeleton(fbxObj);
+
+    const srcHips = srcRest.byBase["Hips"];
+    const dstHips = dstRest.byBase["Hips"];
+    if (!srcHips || !dstHips) return null;
+
+    // Compute per-bone rest-pose alignment offsets (handles A-pose GLB vs T-pose Mixamo FBX)
+    const mapped = [];
+    const dstChildDir = new THREE.Vector3();
+    const srcChildDir = new THREE.Vector3();
+
+    for (const dstInfo of dstRest.ordered) {
+      const srcInfo = srcRest.byBase[dstInfo.base];
+      if (!srcInfo) continue;
+
+      const alignQ = new THREE.Quaternion();
+      const childBase = LOCOMOTION_PRIMARY_CHILD[dstInfo.base];
+      if (childBase && dstRest.byBase[childBase] && srcRest.byBase[childBase]) {
+        dstChildDir.subVectors(dstRest.byBase[childBase].restWorldP, dstInfo.restWorldP);
+        srcChildDir.subVectors(srcRest.byBase[childBase].restWorldP, srcInfo.restWorldP);
+        if (dstChildDir.lengthSq() > 1e-6 && srcChildDir.lengthSq() > 1e-6) {
+          dstChildDir.normalize();
+          srcChildDir.normalize();
+          alignQ.setFromUnitVectors(dstChildDir, srcChildDir);
+        }
+      }
+
+      // offsetQ = srcRestWorldQ^-1 * alignQ * dstRestWorldQ
+      const offsetQ = srcInfo.restWorldQ.clone().invert().multiply(alignQ).multiply(dstInfo.restWorldQ);
+      const parentBase = (dstInfo.bone.parent && dstInfo.bone.parent.isBone)
+        ? stripBonePrefix(dstInfo.bone.parent.name)
+        : null;
+
+      mapped.push({
+        base: dstInfo.base,
+        srcBone: srcInfo.bone,
+        dstBone: dstInfo.bone,
+        parentBase,
+        offsetQ
+      });
+    }
+
+    if (mapped.length < 10) return null;
+
+    const dstRootParentWorldQ = dstRest.rootParentWorldQ ? dstRest.rootParentWorldQ.clone() : new THREE.Quaternion();
+
+    const fps = 30;
+    const duration = fbxClip.duration;
+    const sampleCount = Math.max(2, Math.ceil(duration * fps) + 1);
+    const times = new Float32Array(sampleCount);
+    const qBuffers = mapped.map(() => new Float32Array(sampleCount * 4));
+    const prevQuats = mapped.map(() => new THREE.Quaternion());
+    const hipsPosBuf = new Float32Array(sampleCount * 3);
+
+    const hipsRatio = srcHips.restWorldP.y > 0.01 ? (dstHips.restWorldP.y / srcHips.restWorldP.y) : 1;
+    const keepVerticalBounce = clipName !== "jump";
+
+    const tempMixer = new THREE.AnimationMixer(fbxObj);
+    const tempAction = tempMixer.clipAction(fbxClip);
+    tempAction.play();
+
+    const targetWorldQMap = {};
+    const srcWQ = new THREE.Quaternion();
+    const dstWQ = new THREE.Quaternion();
+    const parentWQInv = new THREE.Quaternion();
+    const localQ = new THREE.Quaternion();
+    const srcHipsWP = new THREE.Vector3();
+
+    for (let s = 0; s < sampleCount; s++) {
+      const t = s === sampleCount - 1 ? duration : (s / (sampleCount - 1)) * duration;
+      times[s] = t;
+      tempMixer.setTime(t);
+      fbxObj.updateMatrixWorld(true);
+
+      for (let i = 0; i < mapped.length; i++) {
+        const m = mapped[i];
+        m.srcBone.getWorldQuaternion(srcWQ);
+        dstWQ.copy(srcWQ).multiply(m.offsetQ);
+        targetWorldQMap[m.base] = targetWorldQMap[m.base] || new THREE.Quaternion();
+        targetWorldQMap[m.base].copy(dstWQ);
+
+        const parentWQ = (m.parentBase && targetWorldQMap[m.parentBase])
+          ? targetWorldQMap[m.parentBase]
+          : dstRootParentWorldQ;
+        parentWQInv.copy(parentWQ).invert();
+        localQ.copy(parentWQInv).multiply(dstWQ).normalize();
+
+        // Keep quaternion hemisphere continuous for smooth slerp
+        if (s > 0 && prevQuats[i].dot(localQ) < 0) {
+          localQ.set(-localQ.x, -localQ.y, -localQ.z, -localQ.w);
+        }
+        prevQuats[i].copy(localQ);
+
+        const o = s * 4;
+        qBuffers[i][o] = localQ.x;
+        qBuffers[i][o + 1] = localQ.y;
+        qBuffers[i][o + 2] = localQ.z;
+        qBuffers[i][o + 3] = localQ.w;
+      }
+
+      // In-place Hips position (only subtle vertical bounce for walk/run/idle; jump physics drives Y)
+      srcHips.bone.getWorldPosition(srcHipsWP);
+      const dy = keepVerticalBounce ? clamp((srcHipsWP.y - srcHips.restWorldP.y) * hipsRatio, -0.35, 0.35) : 0;
+      const po = s * 3;
+      hipsPosBuf[po] = dstHips.restLocalP.x;
+      hipsPosBuf[po + 1] = dstHips.restLocalP.y + dy;
+      hipsPosBuf[po + 2] = dstHips.restLocalP.z;
+    }
+
+    tempMixer.stopAllAction();
+    tempMixer.uncacheRoot(fbxObj);
+
+    const tracks = [];
+    for (let i = 0; i < mapped.length; i++) {
+      tracks.push(new THREE.QuaternionKeyframeTrack(`${mapped[i].dstBone.name}.quaternion`, times, qBuffers[i]));
+    }
+    tracks.push(new THREE.VectorKeyframeTrack(`${dstHips.bone.name}.position`, times, hipsPosBuf));
+
+    return new THREE.AnimationClip(clipName, duration, tracks);
+  }
+
+  function playLocomotionAction(name, timeScale, forceRestart) {
+    if (!player.mixer || !player.actions || !player.actions[name]) return false;
+    const next = player.actions[name];
+    if (timeScale !== undefined) next.timeScale = timeScale;
+
+    if (player.activeActionName === name && !forceRestart) {
+      return true;
+    }
+
+    const prevName = player.activeActionName;
+    const prev = prevName ? player.actions[prevName] : null;
+    const isOneShot = (name === "jump");
+
+    next.reset();
+    next.setLoop(isOneShot ? THREE.LoopOnce : THREE.LoopRepeat, isOneShot ? 1 : Infinity);
+    next.clampWhenFinished = isOneShot;
+    next.enabled = true;
+    next.play();
+
+    if (prev && prev !== next) {
+      const fadeDur = isOneShot ? 0.1 : 0.18;
+      prev.crossFadeTo(next, fadeDur, false);
+    }
+
+    player.activeActionName = name;
+    return true;
+  }
+
+  function loadFemaleLocomotionPack(dstRest) {
+    if (!THREE.FBXLoader || !player.mixer || !dstRest) return;
+    const fbxLoader = new THREE.FBXLoader();
+
+    const clipFiles = [
+      { key: "idle", file: "./animations/idle.fbx" },
+      { key: "walk", file: "./animations/walking.fbx" },
+      { key: "run", file: "./animations/running.fbx" },
+      { key: "jump", file: "./animations/jump.fbx" },
+      { key: "left_strafe", file: "./animations/left_strafe.fbx" },
+      { key: "right_strafe", file: "./animations/right_strafe.fbx" },
+      { key: "left_strafe_walk", file: "./animations/left_strafe_walk.fbx" },
+      { key: "right_strafe_walk", file: "./animations/right_strafe_walk.fbx" },
+      { key: "left_turn", file: "./animations/left_turn.fbx" },
+      { key: "right_turn", file: "./animations/right_turn.fbx" }
+    ];
+
+    let loadedCount = 0;
+    clipFiles.forEach(({ key, file }) => {
+      fbxLoader.load(
+        file,
+        (fbx) => {
+          const rawClip = fbx.animations && fbx.animations[0];
+          if (!rawClip) return;
+          const retargeted = retargetFbxClipToGlb(key, fbx, rawClip, dstRest);
+          if (!retargeted) return;
+          const action = player.mixer.clipAction(retargeted);
+          action.enabled = true;
+          player.actions[key] = action;
+          loadedCount++;
+          if (key === "idle" && !player.activeActionName) {
+            player.hasLocomotion = true;
+            playLocomotionAction("idle", 1.0, true);
+          } else if (loadedCount >= 3 && !player.hasLocomotion) {
+            player.hasLocomotion = true;
+          }
+          if (loadedCount === clipFiles.length) {
+            showToast("Locomotion animations ready!", 1600);
+          }
+        },
+        undefined,
+        () => {
+          // Skip failed clip silently; procedural fallback remains active if needed
+        }
+      );
+    });
+  }
 
   // Reusable math objects for zero-GC skeleton bone animation
   const _axisX = new THREE.Vector3(1, 0, 0);
@@ -2047,8 +2624,8 @@ function initGame() {
 
   // Drivable Car
   const car = {
-    x: 8.5, z: 18,
-    yaw: Math.PI * 0.55, // Parked facing across the sunlit plaza
+    x: 5.5, z: 54,
+    yaw: Math.PI, // Parked facing straight up the ramp toward Ekana Stadium
     speed: 0,
     steer: 0,
     radius: 1.95,
@@ -2149,10 +2726,463 @@ function initGame() {
       car.wheels.push({ pivot, spinGroup, front: wc.front });
     });
 
-    g.position.set(car.x, 0, car.z);
+    g.position.set(car.x, getTerrainHeight(car.x, car.z), car.z);
     g.rotation.y = car.yaw;
     scene.add(g);
   })();
+
+  // =========================================================================
+  // 8b. AIRPLANE DROP, SKYDIVE & PARACHUTE SYSTEM
+  // =========================================================================
+  const AIR_CRUISE_Y = 720;
+  const AIR_PLANE_SPEED = 78;
+  const AIR_PATH_HALF = 2350; // Starts behind the South coastline so the entire island sits ahead!
+  const AIR_AUTO_EJECT_DIST = 1420;
+  const AIR_AUTO_CHUTE_AGL = 52;
+
+  const airState = {
+    mode: "ground", // "plane" | "skydive" | "parachute" | "ground"
+    planeX: 0, planeY: AIR_CRUISE_Y, planeZ: 0,
+    planeYaw: 0,
+    startX: 0, startZ: 0, endX: 0, endZ: 0,
+    planeActive: false,
+    chuteScale: 0,
+    savedMinimapRange: 200,
+    propellers: [],
+    planeGroup: new THREE.Group(),
+    chuteGroup: new THREE.Group(),
+    mapFrameGroup: new THREE.Group(),
+    safeEndX: 0, safeEndZ: 0,
+    labelItems: []
+  };
+
+  const _projVec = new THREE.Vector3();
+  const JUMP_ARROW_SVG = '<path d="M12 4l-6 6h4v6h4v-6h4l-6-6zm-7 14h14v2H5v-2z"/>';
+  const EJECT_DIVER_SVG = '<path d="M19 6.5a2 2 0 1 1-4 0 2 2 0 0 1 4 0zM13.6 9.1l-3.8-.9-2.8 3.1 1.5 1.3 1.9-2.1 1.9.5-2.6 5.2-3.7 1.4.7 1.9 4.5-1.7 1.7-3.4 2.4 2.6-.7 3.8 2 .4 1-5-2.5-2.7 1.1-2.5 2.4 1.6 1.1-1.6-3.9-2.7c-.5-.4-1.2-.5-1.8-.3l-.4.2z"/>';
+
+  (function buildCompassTrack() {
+    const track = document.getElementById("compass-track");
+    if (!track) return;
+    const pxPerDeg = 3.2;
+    const names = { 0: "N", 45: "NE", 90: "E", 135: "SE", 180: "S", 225: "SW", 270: "W", 315: "NW" };
+    let html = "";
+    // Duplicate -180..540 so wrapping at 0/360 is completely seamless
+    for (let deg = -180; deg <= 540; deg += 15) {
+      const norm = ((deg % 360) + 360) % 360;
+      const label = names[norm] !== undefined ? names[norm] : String(norm);
+      const isMajor = names[norm] !== undefined;
+      html += `<span class="cmp-tick${isMajor ? "" : " minor"}" style="left:${(deg + 180) * pxPerDeg}px">${label}</span>`;
+    }
+    track.innerHTML = html;
+    track.style.width = `${720 * pxPerDeg}px`;
+  })();
+
+  function formatAirLabelName(raw) {
+    if (!raw) return "";
+    return raw
+      .replace("Mahasukhamada ChanThargyi Pagoda", "ChanThargyi Pagoda")
+      .replace("Linh-son Vietnam Chinese Buddhist Temple", "Vietnam Temple")
+      .replace("Japan SriLanka Buddhist Center", "Japan SriLanka Center")
+      .replace("Shree Chandramani Free School", "Chandramani School")
+      .replace("Buddha College Building", "Buddha College");
+  }
+
+  function syncAirLandmarkLabels() {
+    const container = document.getElementById("air-labels");
+    if (!container) return;
+    container.innerHTML = "";
+    airState.labelItems = [];
+    const seen = new Set();
+    for (let i = 0; i < namedLandmarks.length; i++) {
+      const lm = namedLandmarks[i];
+      const disp = formatAirLabelName(lm.name);
+      if (!disp || seen.has(disp)) continue;
+      seen.add(disp);
+      const el = document.createElement("div");
+      el.className = "air-label" + (lm.name === "Ekana Stadium" ? " temple" : "");
+      el.textContent = disp;
+      container.appendChild(el);
+      airState.labelItems.push({ el, x: lm.x, z: lm.z, y: getTerrainHeight(lm.x, lm.z) + (lm.name === "Ekana Stadium" ? 56 : 26), isMain: lm.name === "Ekana Stadium" });
+    }
+  }
+
+  function updateAirHudOverlays() {
+    const inAir = airState.mode !== "ground";
+    const compassEl = document.getElementById("compass-bar");
+    const trackEl = document.getElementById("compass-track");
+    const labelsWrap = document.getElementById("air-labels");
+    if (!inAir) {
+      compassEl.classList.remove("visible");
+      labelsWrap.classList.remove("visible");
+      return;
+    }
+    compassEl.classList.add("visible");
+    labelsWrap.classList.add("visible");
+
+    // Three.js +Z is South (+180 deg) on our north-up minimap, -Z (PI) is North (0 deg)
+    const headingDeg = (((180 - (camYaw * 180) / Math.PI) % 360) + 360) % 360;
+    const pxPerDeg = 3.2;
+    const barW = compassEl.clientWidth || 300;
+    const offset = barW * 0.5 - (headingDeg + 180) * pxPerDeg;
+    trackEl.style.transform = `translate3d(${offset}px, 0, 0)`;
+
+    const w = window.innerWidth;
+    const h = window.innerHeight;
+    let planeSX = w * 0.5, planeSY = h * 0.36;
+    const inPlane = airState.mode === "plane";
+    if (inPlane) {
+      _projVec.set(airState.planeX, airState.planeY, airState.planeZ).project(camera);
+      planeSX = (_projVec.x * 0.5 + 0.5) * w;
+      planeSY = (-_projVec.y * 0.5 + 0.5) * h;
+    }
+
+    for (let i = 0; i < airState.labelItems.length; i++) {
+      const it = airState.labelItems[i];
+      _projVec.set(it.x, it.y, it.z);
+      const dist = camera.position.distanceTo(_projVec);
+      _projVec.project(camera);
+      if (_projVec.z < -1 || _projVec.z > 1 || Math.abs(_projVec.x) > 1.06 || Math.abs(_projVec.y) > 1.02) {
+        it.el.style.opacity = "0";
+        continue;
+      }
+      const sx = (_projVec.x * 0.5 + 0.5) * w;
+      let sy = (-_projVec.y * 0.5 + 0.5) * h;
+      // Keep clear of top compass bar & minimap corner
+      if (sy < 54 || sy > h - 30 || (sx < 160 && sy < 175)) {
+        it.el.style.opacity = "0";
+        continue;
+      }
+      // While riding the airplane, keep ALL map names neatly BELOW the plane so it stays 100% clear
+      if (inPlane) {
+        const minLabelY = Math.max(h * 0.42, planeSY + 54);
+        if (sy < minLabelY) {
+          it.el.style.opacity = "0";
+          continue;
+        }
+        // Extra horizontal clearance right around the close wings/fuselage
+        if (Math.abs(sx - planeSX) < w * 0.24 && sy < planeSY + 68) {
+          it.el.style.opacity = "0";
+          continue;
+        }
+      }
+      const scale = clamp(1.18 - dist / 6800, it.isMain ? 0.86 : 0.72, it.isMain ? 1.08 : 0.96);
+      const edgeFade = clamp(Math.min(1 - Math.abs(_projVec.x) * 0.88, 1 - Math.abs(_projVec.y) * 0.88) * 3.0, 0, 1);
+      it.el.style.opacity = String(edgeFade.toFixed(2));
+      it.el.style.transform = `translate3d(${sx.toFixed(1)}px, ${sy.toFixed(1)}px, 0) translate(-50%, -50%) scale(${scale.toFixed(2)}) skewX(-8deg)`;
+    }
+  }
+
+  player.mesh.rotation.order = "YXZ";
+
+  (function buildAirplaneMesh() {
+    const p = airState.planeGroup;
+    const bodyMat = new THREE.MeshStandardMaterial({ color: lc(0xf0ece2), roughness: 0.42, metalness: 0.18 });
+    const saffronMat = new THREE.MeshStandardMaterial({ color: lc(0xe8941f), roughness: 0.48, metalness: 0.12 });
+    const tealMat = new THREE.MeshStandardMaterial({ color: lc(0x1f6473), roughness: 0.5, metalness: 0.15 });
+    const darkMat = new THREE.MeshStandardMaterial({ color: lc(0x283238), roughness: 0.6, metalness: 0.35 });
+    const glassMat = new THREE.MeshStandardMaterial({ color: lc(0x1a3345), roughness: 0.18, metalness: 0.72 });
+    const navRed = new THREE.MeshBasicMaterial({ color: 0xff3b30 });
+    const navGreen = new THREE.MeshBasicMaterial({ color: 0x34c759 });
+    const contrailMat = new THREE.MeshBasicMaterial({ color: lc(0xdaf0ff), transparent: true, opacity: 0.44, depthWrite: false, side: THREE.DoubleSide });
+
+    // Fuselage (nose along +Z)
+    const fuse = new THREE.Mesh(new THREE.CylinderGeometry(1.45, 1.55, 16.5, 12), bodyMat);
+    fuse.rotation.x = Math.PI / 2;
+    p.add(fuse);
+
+    // Tapered nose cone
+    const nose = new THREE.Mesh(new THREE.ConeGeometry(1.45, 4.4, 12), bodyMat);
+    nose.rotation.x = Math.PI / 2;
+    nose.position.z = 10.45;
+    p.add(nose);
+
+    // Tail cone
+    const tailCone = new THREE.Mesh(new THREE.ConeGeometry(1.55, 5.6, 12), bodyMat);
+    tailCone.rotation.x = -Math.PI / 2;
+    tailCone.position.z = -11.05;
+    p.add(tailCone);
+
+    // Saffron & teal racing stripe bands
+    const stripe1 = new THREE.Mesh(new THREE.BoxGeometry(3.02, 0.34, 15.8), saffronMat);
+    stripe1.position.set(0, 0.18, 0.0);
+    p.add(stripe1);
+    const stripe2 = new THREE.Mesh(new THREE.BoxGeometry(3.04, 0.20, 15.6), tealMat);
+    stripe2.position.set(0, -0.14, 0.0);
+    p.add(stripe2);
+
+    // Cockpit windshield
+    const cockpit = new THREE.Mesh(new THREE.BoxGeometry(1.85, 0.85, 2.3), glassMat);
+    cockpit.position.set(0, 1.05, 8.2);
+    cockpit.rotation.x = 0.28;
+    p.add(cockpit);
+
+    // Cabin windows strip
+    const winMat = new THREE.MeshBasicMaterial({ color: 0x1a2a36 });
+    const winStrip = new THREE.Mesh(new THREE.BoxGeometry(3.03, 0.28, 10.5), winMat);
+    winStrip.position.set(0, 0.56, 0.4);
+    p.add(winStrip);
+
+    // High-mounted swept main wings
+    [-1, 1].forEach((side) => {
+      const wing = new THREE.Mesh(new THREE.BoxGeometry(11.6, 0.32, 3.6), bodyMat);
+      wing.position.set(side * 6.2, 1.15, 0.3);
+      wing.rotation.y = side * -0.12;
+      wing.rotation.z = side * -0.04;
+      p.add(wing);
+
+      const wingStripe = new THREE.Mesh(new THREE.BoxGeometry(11.2, 0.36, 0.72), saffronMat);
+      wingStripe.position.set(side * 6.2, 1.15, 1.3);
+      wingStripe.rotation.y = side * -0.12;
+      wingStripe.rotation.z = side * -0.04;
+      p.add(wingStripe);
+
+      // Wingtip navigation light
+      const tipLight = new THREE.Mesh(new THREE.SphereGeometry(0.28, 8, 6), side < 0 ? navRed : navGreen);
+      tipLight.position.set(side * 12.0, 0.9, -0.45);
+      p.add(tipLight);
+
+      // Under-wing engine pod + spinning propeller
+      const pod = new THREE.Mesh(new THREE.CylinderGeometry(0.58, 0.46, 3.2, 10), tealMat);
+      pod.rotation.x = Math.PI / 2;
+      pod.position.set(side * 4.4, 0.35, 1.35);
+      p.add(pod);
+
+      const propHub = new THREE.Group();
+      propHub.position.set(side * 4.4, 0.35, 3.05);
+      const spinner = new THREE.Mesh(new THREE.ConeGeometry(0.26, 0.6, 8), darkMat);
+      spinner.rotation.x = Math.PI / 2;
+      propHub.add(spinner);
+      for (let b = 0; b < 3; b++) {
+        const blade = new THREE.Mesh(new THREE.BoxGeometry(0.22, 2.3, 0.08), darkMat);
+        blade.rotation.z = (b * Math.PI * 2) / 3;
+        propHub.add(blade);
+      }
+      p.add(propHub);
+      airState.propellers.push(propHub);
+
+      // Subtle glowing blue-white trailing contrail ribbon behind each wing engine
+      const trail = new THREE.Mesh(new THREE.PlaneGeometry(1.15, 86), contrailMat);
+      trail.rotation.x = -Math.PI / 2;
+      trail.position.set(side * 4.4, 0.35, -44.0);
+      p.add(trail);
+    });
+
+    // Vertical tail fin & horizontal stabilizers
+    const fin = new THREE.Mesh(new THREE.BoxGeometry(0.32, 4.4, 3.6), tealMat);
+    fin.position.set(0, 3.0, -10.4);
+    fin.rotation.x = -0.26;
+    p.add(fin);
+
+    const finStripe = new THREE.Mesh(new THREE.BoxGeometry(0.36, 0.8, 3.0), saffronMat);
+    finStripe.position.set(0, 4.2, -10.8);
+    finStripe.rotation.x = -0.26;
+    p.add(finStripe);
+
+    const hStab = new THREE.Mesh(new THREE.BoxGeometry(8.8, 0.24, 2.1), bodyMat);
+    hStab.position.set(0, 1.0, -10.6);
+    p.add(hStab);
+
+    p.scale.setScalar(1.38);
+    p.visible = false;
+    scene.add(p);
+  })();
+
+  // Subtle aerial map border & soft blue outer mist apron (ONLY visible while airborne!)
+  (function buildAerialMapFrame() {
+    const fg = airState.mapFrameGroup;
+    const lim = PLAY_LIMIT;
+    const borderMat = new THREE.MeshBasicMaterial({
+      color: lc(0xffe07d), transparent: true, opacity: 0.58, depthWrite: false, side: THREE.DoubleSide
+    });
+    const stripW = 26;
+    const edgeLen = lim * 2 + stripW;
+    const horiz = new THREE.PlaneGeometry(edgeLen, stripW);
+    const vert = new THREE.PlaneGeometry(stripW, edgeLen);
+    const nEdge = new THREE.Mesh(horiz, borderMat); nEdge.rotation.x = -Math.PI / 2; nEdge.position.set(0, 2.5, -lim);
+    const sEdge = new THREE.Mesh(horiz, borderMat); sEdge.rotation.x = -Math.PI / 2; sEdge.position.set(0, 2.5, lim);
+    const wEdge = new THREE.Mesh(vert, borderMat); wEdge.rotation.x = -Math.PI / 2; wEdge.position.set(-lim, 2.5, 0);
+    const eEdge = new THREE.Mesh(vert, borderMat); eEdge.rotation.x = -Math.PI / 2; eEdge.position.set(lim, 2.5, 0);
+    fg.add(nEdge, sEdge, wEdge, eEdge);
+
+    // 4-sided soft sky-blue outer ocean/mist framing flush against PLAY_LIMIT so the entire map pops like an island!
+    const mistMat = new THREE.MeshBasicMaterial({ color: lc(0x8bb6d1), transparent: true, opacity: 0.78, depthWrite: false, side: THREE.DoubleSide });
+    const apron = 11000;
+    const midSpan = lim * 2;
+    const nMist = new THREE.Mesh(new THREE.PlaneGeometry(midSpan + apron * 2, apron), mistMat);
+    nMist.rotation.x = -Math.PI / 2; nMist.position.set(0, 1.8, -(lim + apron * 0.5));
+    const sMist = new THREE.Mesh(new THREE.PlaneGeometry(midSpan + apron * 2, apron), mistMat);
+    sMist.rotation.x = -Math.PI / 2; sMist.position.set(0, 1.8, lim + apron * 0.5);
+    const wMist = new THREE.Mesh(new THREE.PlaneGeometry(apron, midSpan), mistMat);
+    wMist.rotation.x = -Math.PI / 2; wMist.position.set(-(lim + apron * 0.5), 1.8, 0);
+    const eMist = new THREE.Mesh(new THREE.PlaneGeometry(apron, midSpan), mistMat);
+    eMist.rotation.x = -Math.PI / 2; eMist.position.set(lim + apron * 0.5, 1.8, 0);
+    fg.add(nMist, sMist, wMist, eMist);
+
+    fg.visible = false;
+    scene.add(fg);
+  })();
+
+  (function buildParachuteMesh() {
+    const cg = airState.chuteGroup;
+    const canopyMatGold = new THREE.MeshStandardMaterial({ color: lc(0xf0a629), roughness: 0.72, side: THREE.DoubleSide });
+    const canopyMatCream = new THREE.MeshStandardMaterial({ color: lc(0xf7f1e1), roughness: 0.74, side: THREE.DoubleSide });
+    const canopyMatGreen = new THREE.MeshStandardMaterial({ color: lc(0x2a7a53), roughness: 0.74, side: THREE.DoubleSide });
+    const lineMat = new THREE.LineBasicMaterial({ color: 0xe6e0d2 });
+
+    // 7-cell curved rectangular ram-air canopy above player
+    const mats = [canopyMatGreen, canopyMatCream, canopyMatGold, canopyMatCream, canopyMatGold, canopyMatCream, canopyMatGreen];
+    const cellCount = 7;
+    const totalW = 6.2;
+    const cellW = totalW / cellCount;
+    for (let i = 0; i < cellCount; i++) {
+      const frac = (i - (cellCount - 1) * 0.5) / ((cellCount - 1) * 0.5);
+      const x = (i - (cellCount - 1) * 0.5) * cellW;
+      const arcY = 4.65 - frac * frac * 0.68;
+      const cell = new THREE.Mesh(new THREE.BoxGeometry(cellW * 1.02, 0.34, 2.55), mats[i]);
+      cell.position.set(x, arcY, 0);
+      cell.rotation.z = -frac * 0.36;
+      cell.castShadow = true;
+      cg.add(cell);
+    }
+
+    // Rigging lines down to shoulders
+    const lineCoords = [
+      [-2.8, 4.0, -0.9, -0.25, 1.35, -0.1],
+      [-2.8, 4.0,  0.9, -0.25, 1.35,  0.1],
+      [-1.1, 4.5,  0.0, -0.22, 1.38,  0.0],
+      [ 1.1, 4.5,  0.0,  0.22, 1.38,  0.0],
+      [ 2.8, 4.0, -0.9,  0.25, 1.35, -0.1],
+      [ 2.8, 4.0,  0.9,  0.25, 1.35,  0.1]
+    ];
+    lineCoords.forEach(([x1, y1, z1, x2, y2, z2]) => {
+      const geo = new THREE.BufferGeometry().setFromPoints([
+        new THREE.Vector3(x1, y1, z1),
+        new THREE.Vector3(x2, y2, z2)
+      ]);
+      cg.add(new THREE.Line(geo, lineMat));
+    });
+
+    cg.visible = false;
+    player.mesh.add(cg);
+  })();
+
+  function startAirplaneDrop() {
+    // Launch from behind the South map edge heading roughly North so the entire 3D map sits ahead!
+    const angle = Math.PI + (Math.random() - 0.5) * 0.55;
+    const dx = Math.sin(angle);
+    const dz = Math.cos(angle);
+    const offsetSide = (Math.random() - 0.5) * 140;
+    const sideX = -dz * offsetSide;
+    const sideZ = dx * offsetSide;
+
+    airState.startX = TEMPLE_POS.x + sideX - dx * AIR_PATH_HALF;
+    airState.startZ = TEMPLE_POS.z + sideZ - dz * AIR_PATH_HALF;
+    airState.endX = TEMPLE_POS.x + sideX + dx * AIR_PATH_HALF;
+    airState.endZ = TEMPLE_POS.z + sideZ + dz * AIR_PATH_HALF;
+    airState.safeEndX = TEMPLE_POS.x + sideX + dx * AIR_AUTO_EJECT_DIST;
+    airState.safeEndZ = TEMPLE_POS.z + sideZ + dz * AIR_AUTO_EJECT_DIST;
+    airState.planeX = airState.startX;
+    airState.planeZ = airState.startZ;
+    airState.planeY = AIR_CRUISE_Y;
+    airState.planeYaw = Math.atan2(dx, dz);
+    airState.planeActive = true;
+    airState.planeGroup.visible = true;
+    airState.planeGroup.position.set(airState.planeX, airState.planeY, airState.planeZ);
+    airState.planeGroup.rotation.set(0, airState.planeYaw, 0);
+    // Natural Erangel island coastline & deep teal ocean now frame the map cleanly
+    airState.mapFrameGroup.visible = false;
+
+    airState.mode = "plane";
+    airState.chuteScale = 0;
+    airState.chuteGroup.visible = false;
+    airState.savedMinimapRange = minimapRange;
+    minimapRange = 2400;
+    document.getElementById("minimap-zoom-tag").textContent = `${minimapRange}m`;
+    syncAirLandmarkLabels();
+
+    // Wide cinematic aerial lens from behind the South border so the ENTIRE 3D map sits ahead of the plane
+    camera.fov = 68;
+    camera.far = 16500;
+    camera.updateProjectionMatrix();
+
+    player.inCar = false;
+    player.x = airState.planeX;
+    player.y = airState.planeY;
+    player.z = airState.planeZ;
+    player.vx = 0; player.vy = 0; player.vz = 0;
+    player.yaw = airState.planeYaw;
+    player.onGround = false;
+    player.mesh.visible = false;
+    player.mesh.rotation.set(0, player.yaw, 0);
+
+    camYaw = airState.planeYaw;
+    camPitch = 0.18;
+    camManualTimer = 0;
+    camSnapFrames = 3;
+    updateActionPadMode();
+    showToast("Full 3D map ahead — drag 360° & tap EJECT anywhere!", 3400);
+  }
+
+  function jumpFromPlane() {
+    if (airState.mode !== "plane") return;
+    airState.mode = "skydive";
+    const fx = Math.sin(airState.planeYaw), fz = Math.cos(airState.planeYaw);
+    player.x = airState.planeX;
+    player.z = airState.planeZ;
+    player.y = airState.planeY - 3.6;
+    player.vx = fx * 22;
+    player.vz = fz * 22;
+    player.vy = -8;
+    player.yaw = airState.planeYaw;
+    player.onGround = false;
+    player.mesh.visible = true;
+    player.mesh.position.set(player.x, player.y, player.z);
+    airState.chuteGroup.visible = false;
+    airState.chuteScale = 0;
+    camPitch = 0.52;
+    camSnapFrames = 2;
+    updateActionPadMode();
+    showToast("Skydiving! Steer to your spot · Tap CHUTE anytime", 2400);
+  }
+
+  function openParachute() {
+    if (airState.mode !== "skydive") return;
+    airState.mode = "parachute";
+    airState.chuteScale = 0.16;
+    airState.chuteGroup.visible = true;
+    airState.chuteGroup.scale.setScalar(0.16);
+    player.vy = Math.max(player.vy, -9.5);
+    camPitch = Math.min(camPitch, 0.34);
+    updateActionPadMode();
+    showToast("Parachute opened — glide safely to land!", 2000);
+  }
+
+  function finishLanding(groundY) {
+    airState.mode = "ground";
+    airState.chuteGroup.visible = false;
+    airState.mapFrameGroup.visible = false;
+    airState.chuteScale = 0;
+    player.y = groundY;
+    player.vy = 0;
+    player.vx = 0;
+    player.vz = 0;
+    player.onGround = true;
+    player.mesh.visible = true;
+    player.mesh.rotation.set(0, player.yaw, 0);
+    minimapRange = airState.savedMinimapRange || 200;
+    document.getElementById("minimap-zoom-tag").textContent = `${minimapRange}m`;
+    camera.fov = 60;
+    camera.far = 2300;
+    camera.updateProjectionMatrix();
+    cameraMode = 0;
+    camPitch = 0.05;
+    camYaw = player.yaw;
+    camManualTimer = 0;
+    camSnapFrames = 3;
+    updateActionPadMode();
+    updateAirHudOverlays();
+    showToast("Landed in Kushinagar! Tap Home for Ekana Stadium & Car", 2400);
+  }
 
   // Tire dust particles
   const dustParticles = [];
@@ -2161,7 +3191,7 @@ function initGame() {
   function spawnDust(x, z) {
     if (dustParticles.length > 36) return;
     const m = new THREE.Mesh(dustGeo, dustMat.clone());
-    m.position.set(x, 0.22, z);
+    m.position.set(x, getTerrainHeight(x, z) + 0.22, z);
     scene.add(m);
     dustParticles.push({ mesh: m, life: 0.55, maxLife: 0.55, vy: 0.9 + Math.random() * 0.6 });
   }
@@ -2236,7 +3266,7 @@ function initGame() {
   }
 
   function tryToggleCar() {
-    if (!isPlaying) return;
+    if (!isPlaying || airState.mode !== "ground") return;
     if (player.inCar) {
       // Try left door first, then right door
       const rightX = Math.cos(car.yaw), rightZ = -Math.sin(car.yaw);
@@ -2248,7 +3278,7 @@ function initGame() {
         exitZ = car.z + rightZ * 2.55;
       }
       const res = resolveCircleColliders(exitX, exitZ, player.radius);
-      player.x = res.x; player.z = res.z; player.y = 0; player.vy = 0;
+      player.x = res.x; player.z = res.z; player.y = getTerrainHeight(res.x, res.z); player.vy = 0;
       player.yaw = car.yaw;
       player.inCar = false;
       player.mesh.visible = true;
@@ -2271,39 +3301,114 @@ function initGame() {
   }
 
   function updateActionPadMode() {
+    const jBtn = document.getElementById("btn-jump");
+    const jIcon = document.getElementById("btn-jump-icon");
     const jLabel = document.getElementById("btn-jump-label");
+    const cBtn = document.getElementById("btn-car");
     const cLabel = document.getElementById("btn-car-label");
+    const rBtn = document.getElementById("btn-run");
     const rLabel = document.getElementById("btn-run-label");
     const speedo = document.getElementById("speedo");
-    if (player.inCar) {
+    const altPill = document.getElementById("alt-pill");
+    const centerPill = document.getElementById("center-pill");
+    const joy = document.getElementById("joystick-zone");
+
+    if (airState.mode === "plane") {
+      jLabel.textContent = "EJECT";
+      if (jIcon) jIcon.innerHTML = EJECT_DIVER_SVG;
+      jBtn.classList.add("sky-cta", "eject-pos");
+      cBtn.classList.add("hidden-in-air");
+      rBtn.classList.add("hidden-in-air");
+      joy.classList.add("hidden-in-air");
+      centerPill.classList.add("hidden-in-air");
+      speedo.classList.remove("visible");
+      altPill.classList.add("visible");
+    } else if (airState.mode === "skydive") {
+      jLabel.textContent = "CHUTE";
+      if (jIcon) jIcon.innerHTML = JUMP_ARROW_SVG;
+      jBtn.classList.add("sky-cta");
+      jBtn.classList.remove("eject-pos");
+      cBtn.classList.add("hidden-in-air");
+      rBtn.classList.add("hidden-in-air");
+      joy.classList.remove("hidden-in-air");
+      centerPill.classList.add("hidden-in-air");
+      speedo.classList.remove("visible");
+      altPill.classList.add("visible");
+    } else if (airState.mode === "parachute") {
+      jLabel.textContent = "FAST";
+      if (jIcon) jIcon.innerHTML = JUMP_ARROW_SVG;
+      jBtn.classList.remove("sky-cta", "eject-pos");
+      cBtn.classList.add("hidden-in-air");
+      rBtn.classList.add("hidden-in-air");
+      joy.classList.remove("hidden-in-air");
+      centerPill.classList.add("hidden-in-air");
+      speedo.classList.remove("visible");
+      altPill.classList.add("visible");
+    } else if (player.inCar) {
       jLabel.textContent = "BRAKE";
+      if (jIcon) jIcon.innerHTML = JUMP_ARROW_SVG;
+      jBtn.classList.remove("sky-cta", "eject-pos");
+      cBtn.classList.remove("hidden-in-air");
+      rBtn.classList.remove("hidden-in-air");
+      joy.classList.remove("hidden-in-air");
+      centerPill.classList.remove("hidden-in-air");
       cLabel.textContent = "EXIT";
       rLabel.textContent = "REV";
       speedo.classList.add("visible");
+      altPill.classList.remove("visible");
     } else {
       jLabel.textContent = "JUMP";
+      if (jIcon) jIcon.innerHTML = JUMP_ARROW_SVG;
+      jBtn.classList.remove("sky-cta", "eject-pos");
+      cBtn.classList.remove("hidden-in-air");
+      rBtn.classList.remove("hidden-in-air");
+      joy.classList.remove("hidden-in-air");
+      centerPill.classList.remove("hidden-in-air");
       cLabel.textContent = "CAR";
       rLabel.textContent = "RUN";
       speedo.classList.remove("visible");
+      altPill.classList.remove("visible");
     }
   }
 
   function respawnAtTemple() {
-    player.x = 0; player.y = 0; player.z = 10; player.vy = 0; player.yaw = Math.PI;
-    car.x = 8.5; car.z = 18; car.yaw = Math.PI * 0.55; car.speed = 0;
+    airState.mode = "ground";
+    airState.planeActive = false;
+    airState.planeGroup.visible = false;
+    airState.chuteGroup.visible = false;
+    airState.mapFrameGroup.visible = false;
+    airState.chuteScale = 0;
+    minimapRange = airState.savedMinimapRange || 200;
+    document.getElementById("minimap-zoom-tag").textContent = `${minimapRange}m`;
+    camera.fov = 60;
+    camera.far = 2300;
+    camera.updateProjectionMatrix();
+    scene.fog.density = 0.00088;
+
+    player.x = 0; player.z = 52; player.y = getTerrainHeight(0, 52); player.vy = 0; player.vx = 0; player.vz = 0; player.yaw = Math.PI; player.onGround = true;
+    player.mesh.rotation.set(0, player.yaw, 0);
+    car.x = 5.5; car.z = 54; car.yaw = Math.PI; car.speed = 0;
     if (player.inCar) {
       player.inCar = false;
-      updateActionPadMode();
     }
+    updateActionPadMode();
+    updateAirHudOverlays();
     player.mesh.visible = true;
+    cameraMode = 0;
     camYaw = Math.PI;
     camPitch = 0.05;
     camManualTimer = 0;
     camSnapFrames = 2;
-    showToast("Returned to Golden Temple");
+    showToast("Returned to Ekana Stadium");
   }
 
   function cycleCamera() {
+    if (airState.mode !== "ground") {
+      camPitch = camPitch > 0.72 ? 0.34 : 0.85;
+      camSnapFrames = 2;
+      showToast(camPitch > 0.72 ? "Map Overview Angle" : "Horizon View Angle", 1200);
+      return;
+    }
     cameraMode = (cameraMode + 1) % 3;
     player.mesh.visible = !player.inCar;
     if (cameraMode === 0) {
@@ -2324,6 +3429,7 @@ function initGame() {
     if (["ArrowUp", "ArrowDown", "ArrowLeft", "ArrowRight", "Space"].includes(k)) e.preventDefault();
     keys[k] = true;
     if (e.repeat) return;
+    if (k === "Space" && isPlaying) touchState.jumpPressed = true;
     if (k === "KeyE") tryToggleCar();
     if (k === "KeyC") cycleCamera();
     if (k === "KeyR" && isPlaying) respawnAtTemple();
@@ -2347,7 +3453,9 @@ function initGame() {
     lastOrbitY = e.clientY;
     if (Math.hypot(dx, dy) < 0.7) return;
     camYaw -= dx * 0.0052;
-    camPitch = clamp(camPitch + dy * 0.0038, -0.22, 0.95);
+    const minP = airState.mode === "plane" ? -1.28 : (airState.mode !== "ground" ? -0.35 : -0.22);
+    const maxP = airState.mode === "plane" ? 1.38 : (airState.mode !== "ground" ? 1.25 : 0.95);
+    camPitch = clamp(camPitch + dy * 0.0040, minP, maxP);
     camManualTimer = 2.6;
   });
   function releaseOrbit(e) {
@@ -2424,20 +3532,20 @@ function initGame() {
     e.preventDefault(); e.stopPropagation();
     tryToggleCar();
   });
-  document.getElementById("prompt-pill").addEventListener("click", () => tryToggleCar());
+  document.getElementById("prompt-pill").addEventListener("click", () => {
+    if (airState.mode === "plane") jumpFromPlane();
+    else if (airState.mode === "skydive") openParachute();
+    else tryToggleCar();
+  });
 
-  // Start button
+  // Start button -> launches straight into airplane flyover across the full Kushinagar map!
   document.getElementById("play-btn").addEventListener("click", () => {
     isPlaying = true;
     cameraMode = 0;
-    camPitch = 0.05;
-    camYaw = player.yaw;
-    camSnapFrames = 3;
     document.getElementById("title-overlay").classList.add("hidden");
     document.getElementById("hud").classList.add("visible");
     setTouchVisible(isTouchDevice);
-    updateActionPadMode();
-    showToast("Explore Kushinagar · Walk or press E near the car", 2600);
+    startAirplaneDrop();
   });
 
   // Minimap Zoom Toggle
@@ -2476,8 +3584,26 @@ function initGame() {
       return [cx + (wx - refX) * scale, cy + (wz - refZ) * scale];
     }
 
-    ctx.fillStyle = "#223428";
+    // Deep Erangel ocean blue backdrop + organic olive island silhouette
+    ctx.fillStyle = "#163949";
     ctx.fillRect(0, 0, size, size);
+
+    ctx.save();
+    ctx.beginPath();
+    for (let deg = 0; deg <= 360; deg += 6) {
+      const a = (deg * Math.PI) / 180;
+      const cr = getIslandCoastRadius(a) - 40;
+      const [ix, iy] = toMM(Math.cos(a) * cr, Math.sin(a) * cr);
+      if (deg === 0) ctx.moveTo(ix, iy);
+      else ctx.lineTo(ix, iy);
+    }
+    ctx.closePath();
+    ctx.fillStyle = "#2b4731";
+    ctx.fill();
+    ctx.strokeStyle = "rgba(196, 180, 140, 0.55)";
+    ctx.lineWidth = 2;
+    ctx.stroke();
+    ctx.restore();
 
     // Subtle distance rings
     ctx.strokeStyle = "rgba(255,248,234,0.08)";
@@ -2600,22 +3726,70 @@ function initGame() {
       }
     }
 
-    // Player / Driving directional arrow (Three.js +Z forward => yaw=0 points Down on north-up map)
-    ctx.save();
-    ctx.translate(cx, cy);
-    ctx.rotate(-refYaw + Math.PI); // aligns nose with heading
-    ctx.fillStyle = "#fff9eb";
-    ctx.strokeStyle = "#122017";
-    ctx.lineWidth = 1.6;
-    ctx.beginPath();
-    ctx.moveTo(0, -8);
-    ctx.lineTo(5.8, 6.5);
-    ctx.lineTo(0, 3.2);
-    ctx.lineTo(-5.8, 6.5);
-    ctx.closePath();
-    ctx.fill();
-    ctx.stroke();
-    ctx.restore();
+    // Airplane flight corridor line & plane icon while active
+    if (airState.planeActive) {
+      const [sx, sy] = toMM(airState.startX, airState.startZ);
+      const [ex, ey] = toMM(airState.endX, airState.endZ);
+      ctx.save();
+      ctx.setLineDash([4, 4]);
+      ctx.strokeStyle = "rgba(255, 240, 180, 0.72)";
+      ctx.lineWidth = 1.6;
+      ctx.beginPath();
+      ctx.moveTo(sx, sy);
+      ctx.lineTo(ex, ey);
+      ctx.stroke();
+      ctx.restore();
+
+      const [px, py] = toMM(airState.planeX, airState.planeZ);
+      if (px >= -12 && px <= size + 12 && py >= -12 && py <= size + 12) {
+        ctx.save();
+        ctx.translate(px, py);
+        ctx.rotate(-airState.planeYaw + Math.PI);
+        ctx.fillStyle = "#fff8e0";
+        ctx.strokeStyle = "#16241b";
+        ctx.lineWidth = 1.3;
+        ctx.beginPath();
+        ctx.moveTo(0, -10);
+        ctx.lineTo(2.1, -3);
+        ctx.lineTo(10, 1.5);
+        ctx.lineTo(10, 4);
+        ctx.lineTo(2.1, 2);
+        ctx.lineTo(1.8, 7.5);
+        ctx.lineTo(4.5, 9.8);
+        ctx.lineTo(4.5, 11.2);
+        ctx.lineTo(0, 9.8);
+        ctx.lineTo(-4.5, 11.2);
+        ctx.lineTo(-4.5, 9.8);
+        ctx.lineTo(-1.8, 7.5);
+        ctx.lineTo(-2.1, 2);
+        ctx.lineTo(-10, 4);
+        ctx.lineTo(-10, 1.5);
+        ctx.lineTo(-2.1, -3);
+        ctx.closePath();
+        ctx.fill();
+        ctx.stroke();
+        ctx.restore();
+      }
+    }
+
+    // Player / Driving directional arrow (hidden while riding inside plane icon)
+    if (airState.mode !== "plane") {
+      ctx.save();
+      ctx.translate(cx, cy);
+      ctx.rotate(-refYaw + Math.PI); // aligns nose with heading
+      ctx.fillStyle = airState.mode === "ground" ? "#fff9eb" : "#f5b727";
+      ctx.strokeStyle = "#122017";
+      ctx.lineWidth = 1.6;
+      ctx.beginPath();
+      ctx.moveTo(0, -8);
+      ctx.lineTo(5.8, 6.5);
+      ctx.lineTo(0, 3.2);
+      ctx.lineTo(-5.8, 6.5);
+      ctx.closePath();
+      ctx.fill();
+      ctx.stroke();
+      ctx.restore();
+    }
   }
 
   // =========================================================================
@@ -2630,6 +3804,8 @@ function initGame() {
   const btnCarEl = document.getElementById("btn-car");
   const distEl = document.getElementById("landmark-dist");
   const speedValEl = document.getElementById("speed-val");
+  const altModeEl = document.getElementById("alt-mode");
+  const altValEl = document.getElementById("alt-val");
 
   function updateSimulation(dt) {
     // Animate gentle ambient details
@@ -2653,7 +3829,12 @@ function initGame() {
       const rz = Math.cos(titleOrbitAngle) * 46 + TEMPLE_POS.z;
       camera.position.set(rx, 18 + Math.sin(t * 0.4) * 2.5, rz);
       camera.lookAt(TEMPLE_POS.x, 10.5, TEMPLE_POS.z - 1);
-      if (player.bones) animateCyberBones(t, dt, 0, false, true);
+      if (player.hasLocomotion && player.mixer) {
+        if (player.actions.idle && player.activeActionName !== "idle") playLocomotionAction("idle", 1.0, false);
+        player.mixer.update(dt);
+      } else if (player.bones) {
+        animateCyberBones(t, dt, 0, false, true);
+      }
       sunLight.position.set(TEMPLE_POS.x + 110, 140, TEMPLE_POS.z + 110);
       sunLight.target.position.set(TEMPLE_POS.x, 0, TEMPLE_POS.z);
       return;
@@ -2672,7 +3853,167 @@ function initGame() {
     const isRunning = !!(keys["ShiftLeft"] || keys["ShiftRight"] || touchState.run);
     const handbrake = !!(keys["Space"] || touchState.jumpHeld);
 
-    if (player.inCar) {
+    // Advance airplane flight corridor whenever active (even after player jumps!)
+    if (airState.planeActive) {
+      const fxP = Math.sin(airState.planeYaw), fzP = Math.cos(airState.planeYaw);
+      airState.planeX += fxP * AIR_PLANE_SPEED * dt;
+      airState.planeZ += fzP * AIR_PLANE_SPEED * dt;
+      airState.planeGroup.position.set(airState.planeX, airState.planeY + Math.sin(t * 1.4) * 0.35, airState.planeZ);
+      airState.planeGroup.rotation.set(0, airState.planeYaw, Math.sin(t * 0.9) * 0.025);
+      airState.propellers.forEach((pr) => { pr.rotation.z += dt * 42; });
+
+      const distFromCenter = Math.hypot(airState.planeX - TEMPLE_POS.x, airState.planeZ - TEMPLE_POS.z);
+      const passedEnd = ((airState.planeX - airState.safeEndX) * fxP + (airState.planeZ - airState.safeEndZ) * fzP) > 0;
+      if (passedEnd && airState.mode === "plane") {
+        // Auto-drop before flying off the far map edge
+        jumpFromPlane();
+      }
+      if (distFromCenter > 4200 && airState.mode !== "plane") {
+        airState.planeActive = false;
+        airState.planeGroup.visible = false;
+      }
+    }
+
+    // Smooth scale-up feel as player descends from 1350m miniature overview down to 1:1 ground scale
+    const altFrac = airState.mode === "ground" ? 0 : clamp(player.y / AIR_CRUISE_Y, 0, 1);
+    const targetFog = airState.mode === "ground" ? 0.00088 : lerp(0.00088, 0.000032, Math.pow(altFrac, 0.72));
+    scene.fog.density = lerp(scene.fog.density, targetFog, clamp(dt * 3.2, 0, 1));
+    const targetFov = airState.mode === "ground" ? 60 : lerp(60, 68, altFrac);
+    if (Math.abs(camera.fov - targetFov) > 0.08) {
+      camera.fov = lerp(camera.fov, targetFov, clamp(dt * 4.0, 0, 1));
+      camera.updateProjectionMatrix();
+    }
+
+    if (airState.mode === "plane") {
+      // ---- Riding Airplane Above Full Map ----
+      player.x = airState.planeX;
+      player.y = airState.planeY;
+      player.z = airState.planeZ;
+      player.yaw = airState.planeYaw;
+      altModeEl.textContent = "PLANE";
+      altValEl.textContent = `${Math.round(airState.planeY)}m`;
+      promptEl.classList.add("visible");
+      promptEl.textContent = touchState.active ? "Tap EJECT to jump anywhere" : "Press Space to EJECT anywhere";
+      if (jumpJustPressed) jumpFromPlane();
+    } else if (airState.mode === "skydive") {
+      // ---- Free-fall Skydive Steering ----
+      const mag = Math.hypot(moveForward, moveRight);
+      const outsideEdge = Math.abs(player.x) > PLAY_LIMIT - 28 || Math.abs(player.z) > PLAY_LIMIT - 28;
+      const glideSpd = outsideEdge ? 160.0 : 82.0;
+      if (outsideEdge) {
+        // Smoothly glide inward toward Kushinagar if player ejected before crossing the border
+        const toCx = TEMPLE_POS.x - player.x, toCz = TEMPLE_POS.z - player.z;
+        const tLen = Math.hypot(toCx, toCz) || 1;
+        player.vx = lerp(player.vx, (toCx / tLen) * glideSpd, clamp(dt * 4.0, 0, 1));
+        player.vz = lerp(player.vz, (toCz / tLen) * glideSpd, clamp(dt * 4.0, 0, 1));
+        player.yaw = lerpAngle(player.yaw, Math.atan2(player.vx, player.vz), clamp(dt * 6, 0, 1));
+      } else if (mag > 0.06) {
+        const nf = moveForward / Math.max(1, mag);
+        const nr = moveRight / Math.max(1, mag);
+        const fX = Math.sin(camYaw), fZ = Math.cos(camYaw);
+        const rX = -fZ, rZ = fX;
+        const wX = fX * nf + rX * nr, wZ = fZ * nf + rZ * nr;
+        const wLen = Math.hypot(wX, wZ) || 1;
+        player.vx = lerp(player.vx, (wX / wLen) * glideSpd * Math.min(1, mag), clamp(dt * 4.8, 0, 1));
+        player.vz = lerp(player.vz, (wZ / wLen) * glideSpd * Math.min(1, mag), clamp(dt * 4.8, 0, 1));
+        player.yaw = lerpAngle(player.yaw, Math.atan2(player.vx, player.vz), clamp(dt * 6, 0, 1));
+      } else {
+        player.vx *= Math.pow(0.45, dt);
+        player.vz *= Math.pow(0.45, dt);
+      }
+
+      const terminalVy = outsideEdge ? -40.0 : (handbrake ? -140.0 : -95.0);
+      player.vy = lerp(player.vy, terminalVy, clamp(dt * 3.2, 0, 1));
+      player.x = player.x + player.vx * dt;
+      player.z = player.z + player.vz * dt;
+      if (!outsideEdge) {
+        player.x = clamp(player.x, -PLAY_LIMIT + 18, PLAY_LIMIT - 18);
+        player.z = clamp(player.z, -PLAY_LIMIT + 18, PLAY_LIMIT - 18);
+      }
+      player.y += player.vy * dt;
+
+      const groundY = getTerrainHeight(player.x, player.z);
+      const agl = Math.max(0, player.y - groundY);
+      altModeEl.textContent = "SKYDIVE";
+      altValEl.textContent = `${Math.round(agl)}m`;
+      promptEl.classList.add("visible");
+      promptEl.textContent = touchState.active ? "Tap CHUTE to open parachute" : "Press Space to open parachute";
+
+      // Aerodynamic forward tilt dive pose
+      player.mesh.position.set(player.x, player.y, player.z);
+      player.mesh.rotation.y = player.yaw;
+      player.mesh.rotation.x = lerp(player.mesh.rotation.x, 0.72, clamp(dt * 5, 0, 1));
+      player.mesh.rotation.z = lerp(player.mesh.rotation.z, -moveRight * 0.28, clamp(dt * 5, 0, 1));
+      player.parts.shadowDisc.position.y = (groundY - player.y) + 0.08;
+      player.parts.shadowDisc.scale.setScalar(clamp(1 - agl * 0.012, 0.2, 1));
+
+      if (player.hasLocomotion && player.mixer) {
+        if (player.actions.jump) playLocomotionAction("jump", 0.55, false);
+        player.mixer.update(dt);
+      } else if (player.bones) {
+        animateCyberBones(t, dt, 10, true, false);
+      }
+
+      if (jumpJustPressed || agl <= AIR_AUTO_CHUTE_AGL) {
+        openParachute();
+      }
+    } else if (airState.mode === "parachute") {
+      // ---- Ram-Air Parachute Glide ----
+      airState.chuteScale = lerp(airState.chuteScale, 1.0, clamp(dt * 6.5, 0, 1));
+      airState.chuteGroup.scale.setScalar(airState.chuteScale);
+
+      const mag = Math.hypot(moveForward, moveRight);
+      const glideSpd = handbrake ? 28.0 : 22.0;
+      if (mag > 0.06) {
+        const nf = moveForward / Math.max(1, mag);
+        const nr = moveRight / Math.max(1, mag);
+        const fX = Math.sin(camYaw), fZ = Math.cos(camYaw);
+        const rX = -fZ, rZ = fX;
+        const wX = fX * nf + rX * nr, wZ = fZ * nf + rZ * nr;
+        const wLen = Math.hypot(wX, wZ) || 1;
+        player.vx = lerp(player.vx, (wX / wLen) * glideSpd * Math.min(1, mag), clamp(dt * 4.2, 0, 1));
+        player.vz = lerp(player.vz, (wZ / wLen) * glideSpd * Math.min(1, mag), clamp(dt * 4.2, 0, 1));
+        player.yaw = lerpAngle(player.yaw, Math.atan2(player.vx, player.vz), clamp(dt * 5.2, 0, 1));
+      } else {
+        player.vx *= Math.pow(0.32, dt);
+        player.vz *= Math.pow(0.32, dt);
+      }
+
+      const sinkVy = handbrake ? -16.0 : -9.5;
+      player.vy = lerp(player.vy, sinkVy, clamp(dt * 4.5, 0, 1));
+      player.x = clamp(player.x + player.vx * dt, -PLAY_LIMIT + 18, PLAY_LIMIT - 18);
+      player.z = clamp(player.z + player.vz * dt, -PLAY_LIMIT + 18, PLAY_LIMIT - 18);
+      player.y += player.vy * dt;
+
+      const groundY = getTerrainHeight(player.x, player.z);
+      const agl = Math.max(0, player.y - groundY);
+      altModeEl.textContent = "GLIDE";
+      altValEl.textContent = `${Math.round(agl)}m`;
+      promptEl.classList.remove("visible");
+
+      // Gentle sway & turn banking beneath canopy
+      const sway = Math.sin(t * 1.9) * 0.045;
+      player.mesh.position.set(player.x, player.y, player.z);
+      player.mesh.rotation.y = player.yaw;
+      player.mesh.rotation.x = lerp(player.mesh.rotation.x, handbrake ? 0.14 : -0.04, clamp(dt * 5, 0, 1));
+      player.mesh.rotation.z = lerp(player.mesh.rotation.z, -moveRight * 0.22 + sway, clamp(dt * 5, 0, 1));
+      player.parts.shadowDisc.position.y = (groundY - player.y) + 0.08;
+      player.parts.shadowDisc.scale.setScalar(clamp(1 - agl * 0.015, 0.25, 1));
+
+      if (player.hasLocomotion && player.mixer) {
+        if (player.actions.idle) playLocomotionAction("idle", 0.9, false);
+        player.mixer.update(dt);
+      } else if (player.bones) {
+        animateCyberBones(t, dt, 0, false, false);
+      }
+
+      if (player.y <= groundY) {
+        const res = resolveCircleColliders(player.x, player.z, player.radius);
+        player.x = res.x;
+        player.z = res.z;
+        finishLanding(getTerrainHeight(player.x, player.z));
+      }
+    } else if (player.inCar) {
       // ---- Driving Physics ----
       let throttle = moveForward;
       let steerInput = -moveRight; // Right = clockwise (decrease yaw)
@@ -2707,11 +4048,19 @@ function initGame() {
         car.speed *= 0.42;
       }
 
-      // Update car transform & suspension roll/pitch
-      car.mesh.position.set(car.x, 0, car.z);
+      // Update car transform, hill elevation & smooth slope pitch/roll
+      const carGroundY = getTerrainHeight(car.x, car.z);
+      const carFy = getTerrainHeight(car.x + fx * 1.8, car.z + fz * 1.8);
+      const carBy = getTerrainHeight(car.x - fx * 1.8, car.z - fz * 1.8);
+      const carRx = Math.cos(car.yaw), carRz = -Math.sin(car.yaw);
+      const carRy = getTerrainHeight(car.x + carRx * 0.9, car.z + carRz * 0.9);
+      const carLy = getTerrainHeight(car.x - carRx * 0.9, car.z - carRz * 0.9);
+      const slopePitch = -Math.atan2(carFy - carBy, 3.6);
+      const slopeRoll = Math.atan2(carRy - carLy, 1.8);
+      car.mesh.position.set(car.x, carGroundY, car.z);
       car.mesh.rotation.y = car.yaw;
-      car.bodyGroup.rotation.z = lerp(car.bodyGroup.rotation.z, -steerInput * speedFactor * 0.055, 8 * dt);
-      car.bodyGroup.rotation.x = lerp(car.bodyGroup.rotation.x, (handbrake && Math.abs(car.speed) > 4 ? 0.045 : -throttle * 0.025), 8 * dt);
+      car.bodyGroup.rotation.z = lerp(car.bodyGroup.rotation.z, slopeRoll - steerInput * speedFactor * 0.055, 9 * dt);
+      car.bodyGroup.rotation.x = lerp(car.bodyGroup.rotation.x, slopePitch + (handbrake && Math.abs(car.speed) > 4 ? 0.045 : -throttle * 0.025), 9 * dt);
 
       car.wheels.forEach((w) => {
         w.spinGroup.rotation.x += (car.speed / 0.4) * dt;
@@ -2766,17 +4115,11 @@ function initGame() {
         player.vz *= Math.pow(0.001, dt);
       }
 
+      let justJumped = false;
       if ((keys["Space"] || jumpJustPressed) && player.onGround) {
         player.vy = 8.6;
         player.onGround = false;
-      }
-
-      player.vy -= 22.5 * dt;
-      player.y += player.vy * dt;
-      if (player.y <= 0) {
-        player.y = 0;
-        player.vy = 0;
-        player.onGround = true;
+        justJumped = true;
       }
 
       const nextX = player.x + player.vx * dt;
@@ -2784,14 +4127,47 @@ function initGame() {
       const col = resolveCircleColliders(nextX, nextZ, player.radius);
       player.x = col.x; player.z = col.z;
 
+      const groundY = getTerrainHeight(player.x, player.z);
+      player.vy -= 22.5 * dt;
+      player.y += player.vy * dt;
+      if (player.y <= groundY) {
+        player.y = groundY;
+        player.vy = 0;
+        player.onGround = true;
+      } else if (player.onGround && player.y - groundY < 0.72) {
+        // Stick smoothly while walking down the gentle hill slope
+        player.y = groundY;
+        player.vy = 0;
+      }
+
       // Update mesh & articulated walk/run/jump cycle
       const moveSpd = Math.hypot(player.vx, player.vz);
       player.mesh.position.set(player.x, player.y, player.z);
       player.mesh.rotation.y = player.yaw;
-      player.parts.shadowDisc.position.y = -player.y + 0.055;
-      player.parts.shadowDisc.scale.setScalar(clamp(1 - player.y * 0.14, 0.45, 1));
+      player.parts.shadowDisc.position.y = (groundY - player.y) + 0.06;
+      player.parts.shadowDisc.scale.setScalar(clamp(1 - (player.y - groundY) * 0.14, 0.45, 1));
 
-      if (player.bones) {
+      if (player.hasLocomotion && player.mixer) {
+        if (!player.onGround && player.actions.jump) {
+          playLocomotionAction("jump", 1.05, justJumped);
+        } else if (moveSpd > 0.35) {
+          const pureStrafe = Math.abs(moveRight) > 0.72 && Math.abs(moveForward) < 0.38;
+          if (pureStrafe) {
+            const clip = isRunning
+              ? (moveRight > 0 ? "right_strafe" : "left_strafe")
+              : (moveRight > 0 ? "right_strafe_walk" : "left_strafe_walk");
+            const fallbackClip = isRunning ? "run" : "walk";
+            playLocomotionAction(player.actions[clip] ? clip : fallbackClip, 1.0, false);
+          } else if (isRunning && player.actions.run) {
+            playLocomotionAction("run", clamp(moveSpd / 11.2, 0.8, 1.25), false);
+          } else if (player.actions.walk) {
+            playLocomotionAction("walk", clamp(moveSpd / 5.4, 0.75, 1.25), false);
+          }
+        } else if (player.actions.idle) {
+          playLocomotionAction("idle", 1.0, false);
+        }
+        player.mixer.update(dt);
+      } else if (player.bones) {
         animateCyberBones(t, dt, moveSpd, isRunning, player.onGround);
       } else if (moveSpd > 0.35 && player.onGround) {
         player.animPhase += dt * (isRunning ? 13.5 : 8.8);
@@ -2839,7 +4215,7 @@ function initGame() {
       }
     }
 
-    // Update Camera (fixed crisp close-follow framing + Wide + Overhead Map)
+    // Update Camera (Airplane overview + Skydive + Parachute + Ground/Car close follow)
     const targetX = player.inCar ? car.x : player.x;
     const targetZ = player.inCar ? car.z : player.z;
     const fwdX = Math.sin(camYaw);
@@ -2849,14 +4225,32 @@ function initGame() {
     const instant = camSnapFrames > 0;
     if (camSnapFrames > 0) camSnapFrames--;
 
+    const targetGroundY = getTerrainHeight(targetX, targetZ);
     let camDist = player.inCar ? 6.6 : 3.25;
     let pitch = camPitch;
     let anchorX = targetX;
     let anchorZ = targetZ;
-    let anchorY = player.inCar ? 1.62 : player.y + 1.56;
+    let anchorY = player.inCar ? (targetGroundY + 1.62) : (player.y + 1.56);
     let lookY = anchorY;
 
-    if (cameraMode === 0 && !player.inCar) {
+    if (airState.mode === "plane") {
+      camDist = 30;
+      pitch = clamp(camPitch, -1.28, 1.38);
+      anchorY = airState.planeY;
+      // Place large crisp airplane close in upper third (~29% height) while full 3D map & labels spread cleanly below
+      const mapBias = clamp((pitch + 0.08) / 0.24, 0, 1);
+      lookY = lerp(airState.planeY + 0.4, airState.planeY - 9.0, mapBias);
+    } else if (airState.mode === "skydive") {
+      camDist = 8.4;
+      pitch = clamp(camPitch, -0.35, 1.25);
+      anchorY = player.y + 0.6;
+      lookY = player.y - 3.0;
+    } else if (airState.mode === "parachute") {
+      camDist = 11.2;
+      pitch = clamp(camPitch, -0.35, 1.22);
+      anchorY = player.y + 2.6;
+      lookY = player.y + 1.2;
+    } else if (cameraMode === 0 && !player.inCar) {
       // Exact close framing matching the screenshot: big clear character & open road ahead
       anchorX += rightX * 0.34;
       anchorZ += rightZ * 0.34;
@@ -2864,26 +4258,32 @@ function initGame() {
     } else if (cameraMode === 1) {
       camDist = player.inCar ? 10.6 : 6.4;
       pitch = Math.max(pitch, 0.22);
-      anchorY = player.inCar ? 1.6 : player.y + 1.45;
+      anchorY = player.inCar ? (targetGroundY + 1.6) : (player.y + 1.45);
       lookY = anchorY;
     } else if (cameraMode === 2) {
       camDist = 30;
       pitch = 0.88;
-      anchorY = player.inCar ? 1.5 : player.y + 1.0;
+      anchorY = player.inCar ? (targetGroundY + 1.5) : (player.y + 1.0);
       lookY = anchorY;
     }
 
     const desiredX = anchorX - fwdX * Math.cos(pitch) * camDist;
     const desiredZ = anchorZ - fwdZ * Math.cos(pitch) * camDist;
-    const minY = player.inCar ? 1.25 : 0.78;
-    const desiredY = Math.max(minY, anchorY + Math.sin(pitch) * camDist + (player.inCar ? 0.35 : 0.14));
+    const minY = airState.mode === "plane" ? 18 : Math.max(player.inCar ? 1.25 : 0.78, getTerrainHeight(desiredX, desiredZ) + 0.65);
+    const desiredY = Math.max(minY, anchorY + Math.sin(pitch) * camDist + (airState.mode === "ground" ? (player.inCar ? 0.35 : 0.14) : 0));
 
     // Frame-rate-independent exponential smoothing eliminates camera stutter/jitter
-    const smooth = instant ? 1 : (1 - Math.exp(-12 * dt));
+    const smooth = instant ? 1 : (1 - Math.exp(-(airState.mode === "plane" ? 11 : 12) * dt));
     camera.position.x = lerp(camera.position.x, desiredX, smooth);
     camera.position.y = lerp(camera.position.y, desiredY, smooth);
     camera.position.z = lerp(camera.position.z, desiredZ, smooth);
     camera.lookAt(anchorX, lookY, anchorZ);
+
+    // Update top compass bar & floating 3D landmark name plates while airborne
+    if (airState.mode !== "ground") {
+      camera.updateMatrixWorld();
+      updateAirHudOverlays();
+    }
 
     // Snap shadow frustum to texel grid so shadows never crawl or shimmer
     const shTexel = (shRange * 2) / 1024;
@@ -2924,6 +4324,7 @@ function initGame() {
   // Expose minimal API for Android Compose toolbar buttons
   window.KushinagarAPI = {
     respawnAtTemple,
+    launchPlaneDrop: startAirplaneDrop,
     reloadMap: loadLocalGeoJSON,
     cycleCamera,
     toggleTouchControls: () => {
