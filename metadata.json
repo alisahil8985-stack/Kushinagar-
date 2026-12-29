@@ -1,0 +1,6 @@
+{
+  "name": "Kushinagar 3D",
+  "description": "Explore a 1.5 km x 1.5 km 3D open-world recreation of Kushinagar, India with real OpenStreetMap roads and buildings, a golden Buddhist temple landmark, walking, and driving.",
+  "requestFramePermissions": [],
+  "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
+}

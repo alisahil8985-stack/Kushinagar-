@@ -1,0 +1,20 @@
+<resources>
+    <string name="app_name">Kushinagar 3D</string>
+    <string name="cd_toggle_orientation">Rotate screen orientation</string>
+    <string name="cd_controls_info">Open controls guide</string>
+    <string name="cd_refresh_map">Reload local GeoJSON map</string>
+    <string name="controls_sheet_title">Controls &amp; Navigation</string>
+    <string name="controls_sheet_subtitle">Kushinagar, Uttar Pradesh (26.7399°N, 83.8870°E)</string>
+    <string name="controls_desktop_header">Keyboard &amp; Mouse</string>
+    <string name="controls_desktop_body">WASD / Arrows: Walk or Drive\nShift: Sprint (on foot) / Boost feel\nSpace: Jump (on foot) / Handbrake (in car)\nE: Enter or Exit Car\nMouse Drag: Orbit camera\nR: Respawn at Golden Temple\nC: Cycle camera view</string>
+    <string name="controls_touch_header">Touch Controls</string>
+    <string name="controls_touch_body">Left Thumb Joystick: Move or Steer\nRight Buttons: Run, Jump / Brake, Enter/Exit Car\nDrag Upper Screen: Orbit camera angle\nTap Minimap: Toggle map zoom</string>
+    <string name="action_got_it">Back to World</string>
+    <string name="loading_engine">Launching Kushinagar 3D…</string>
+    <string name="error_load_title">Unable to start 3D view</string>
+    <string name="error_load_retry">Retry</string>
+    <string name="action_close">Close</string>
+    <string name="map_source_osm">Local GeoJSON</string>
+    <string name="map_source_fallback">GeoJSON Load Error</string>
+    <string name="hud_coordinates">26.739880° N, 83.886971° E</string>
+</resources>
