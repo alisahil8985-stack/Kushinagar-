@@ -340,13 +340,6 @@
     right: 12px;
     bottom: 84px;
   }
-  #btn-cam {
-    width: 56px;
-    height: 56px;
-    right: 84px;
-    bottom: 84px;
-  }
-  #btn-cam.highlight,
   #btn-car.highlight {
     background: rgba(245, 183, 39, 0.9);
     color: #152219;
@@ -555,10 +548,6 @@
     </div>
   </div>
   <div id="action-pad">
-    <button id="btn-cam" class="touch-btn" type="button" aria-label="Switch camera view">
-      <svg viewBox="0 0 24 24"><path d="M12 4.5C7 4.5 2.73 7.61 1 12c1.73 4.39 6 7.5 11 7.5s9.27-3.11 11-7.5c-1.73-4.39-6-7.5-11-7.5zM12 17c-2.76 0-5-2.24-5-5s2.24-5 5-5 5 2.24 5 5-2.24 5-5 5zm0-8c-1.66 0-3 1.34-3 3s1.34 3 3 3 3-1.34 3-3-1.34-3-3-3z"/></svg>
-      <span id="btn-cam-label">CLOSE</span>
-    </button>
     <button id="btn-car" class="touch-btn" type="button" aria-label="Enter or exit car">
       <svg viewBox="0 0 24 24"><path d="M5 11l1.5-4.5A2 2 0 0 1 8.4 5h7.2a2 2 0 0 1 1.9 1.5L19 11h1a1 1 0 0 1 1 1v6a1 1 0 0 1-1 1h-1a1 1 0 0 1-1-1v-1H6v1a1 1 0 0 1-1 1H4a1 1 0 0 1-1-1v-6a1 1 0 0 1 1-1h1zm2.2-1h9.6l-1-3H8.2l-1 3zM7.5 15a1.5 1.5 0 1 0 0-3 1.5 1.5 0 0 0 0 3zm9 0a1.5 1.5 0 1 0 0-3 1.5 1.5 0 0 0 0 3z"/></svg>
       <span id="btn-car-label">CAR</span>
@@ -718,11 +707,11 @@ function initGame() {
   scene.background = new THREE.Color(0xd7ccb6);
   scene.fog = new THREE.FogExp2(lc(0xdcd1bc), 0.00088);
 
-  const camera = new THREE.PerspectiveCamera(60, window.innerWidth / window.innerHeight, 0.15, 2800);
+  const camera = new THREE.PerspectiveCamera(60, window.innerWidth / window.innerHeight, 0.65, 2300);
 
   // Sky Gradient Dome (ShaderMaterial writes raw values, kept natural daylight)
   (function buildSkyDome() {
-    const skyGeo = new THREE.SphereGeometry(2350, 28, 16);
+    const skyGeo = new THREE.SphereGeometry(2100, 28, 16);
     const skyMat = new THREE.ShaderMaterial({
       side: THREE.BackSide,
       depthWrite: false,
@@ -796,7 +785,8 @@ function initGame() {
   sunLight.shadow.camera.right = shRange;
   sunLight.shadow.camera.top = shRange;
   sunLight.shadow.camera.bottom = -shRange;
-  sunLight.shadow.bias = -0.0005;
+  sunLight.shadow.bias = -0.0008;
+  sunLight.shadow.normalBias = 0.04;
   scene.add(sunLight);
   scene.add(sunLight.target);
 
@@ -812,14 +802,15 @@ function initGame() {
     const c = document.createElement("canvas");
     c.width = 256; c.height = 256;
     const ctx = c.getContext("2d");
-    ctx.fillStyle = "#6f864d";
+    // Uniform calm natural green grass base (prevents patchy flicker & distant shimmering)
+    ctx.fillStyle = "#5b7a3f";
     ctx.fillRect(0, 0, 256, 256);
-    for (let i = 0; i < 1600; i++) {
+    for (let i = 0; i < 420; i++) {
       const x = Math.random() * 256;
       const y = Math.random() * 256;
-      const r = 1 + Math.random() * 5;
+      const r = 6 + Math.random() * 14;
       const pick = Math.random();
-      ctx.fillStyle = pick < 0.45 ? "rgba(86,112,58,0.28)" : pick < 0.8 ? "rgba(130,145,86,0.22)" : "rgba(128,108,74,0.20)";
+      ctx.fillStyle = pick < 0.5 ? "rgba(74,102,48,0.16)" : "rgba(110,138,72,0.14)";
       ctx.beginPath();
       ctx.arc(x, y, r, 0, Math.PI * 2);
       ctx.fill();
@@ -827,7 +818,13 @@ function initGame() {
     const tex = new THREE.CanvasTexture(c);
     tex.wrapS = THREE.RepeatWrapping;
     tex.wrapT = THREE.RepeatWrapping;
-    tex.repeat.set(120, 120);
+    tex.repeat.set(96, 96);
+    tex.generateMipmaps = true;
+    tex.minFilter = THREE.LinearMipmapLinearFilter;
+    tex.magFilter = THREE.LinearFilter;
+    if (renderer.capabilities && renderer.capabilities.getMaxAnisotropy) {
+      tex.anisotropy = Math.min(4, renderer.capabilities.getMaxAnisotropy());
+    }
     if (tex.encoding !== undefined) tex.encoding = THREE.sRGBEncoding;
     return tex;
   }
@@ -860,6 +857,9 @@ function initGame() {
     const tex = new THREE.CanvasTexture(c);
     tex.wrapS = THREE.RepeatWrapping;
     tex.wrapT = THREE.RepeatWrapping;
+    if (renderer.capabilities && renderer.capabilities.getMaxAnisotropy) {
+      tex.anisotropy = Math.min(4, renderer.capabilities.getMaxAnisotropy());
+    }
     if (tex.encoding !== undefined) tex.encoding = THREE.sRGBEncoding;
     return tex;
   }
@@ -867,21 +867,14 @@ function initGame() {
   const groundTex = createGroundTexture();
   const windowTex = createWindowTexture();
 
-  // Expansive ground plane covering the full local GeoJSON area + horizon skirt
-  const skirt = new THREE.Mesh(
-    new THREE.PlaneGeometry(7600, 7600),
-    new THREE.MeshLambertMaterial({ color: lc(0x6e8050) })
-  );
-  skirt.rotation.x = -Math.PI / 2;
-  skirt.position.y = -0.06;
-  scene.add(skirt);
-
+  // Single unified green grass ground plane covering the entire world & horizon
   const ground = new THREE.Mesh(
-    new THREE.PlaneGeometry(WORLD_SIZE + 2800, WORLD_SIZE + 2800),
-    new THREE.MeshLambertMaterial({ map: groundTex })
+    new THREE.PlaneGeometry(7600, 7600),
+    new THREE.MeshLambertMaterial({ map: groundTex, color: lc(0xffffff) })
   );
   ground.rotation.x = -Math.PI / 2;
   ground.receiveShadow = true;
+  ground.renderOrder = 0;
   scene.add(ground);
 
   // Subtle golden boundary edge pillars around PLAY_LIMIT
@@ -1213,10 +1206,10 @@ function initGame() {
   }
 
   function getRoadY(type) {
-    if (type === "motorway" || type === "trunk" || type === "primary") return 0.085;
-    if (type === "secondary" || type === "tertiary") return 0.072;
-    if (type === "residential" || type === "unclassified" || type === "living_street") return 0.060;
-    return 0.048;
+    if (type === "motorway" || type === "trunk" || type === "primary") return 0.175;
+    if (type === "secondary" || type === "tertiary") return 0.155;
+    if (type === "residential" || type === "unclassified" || type === "living_street") return 0.135;
+    return 0.118;
   }
 
   function buildRibbonGeometry(points, width, yOffset) {
@@ -1291,55 +1284,63 @@ function initGame() {
     colliders = templeColliders.slice();
     mapData = data;
 
-    // 0. Subtle landuse base zones (residential & farmland)
-    const resZoneMat = new THREE.MeshLambertMaterial({ color: lc(0x9a9478), side: THREE.DoubleSide });
-    const farmZoneMat = new THREE.MeshLambertMaterial({ color: lc(0x7c8a4c), side: THREE.DoubleSide });
-    (data.zones || []).forEach((z) => {
-      const m = createFlatPolygonMesh(z.points, z.kind === "farmland" ? 0.016 : 0.012, z.kind === "farmland" ? farmZoneMat : resZoneMat);
-      if (m) worldGroup.add(m);
-    });
-
-    // 1. Green Areas / Forests / Parks
-    const greenMat = new THREE.MeshLambertMaterial({ color: lc(0x4b773c), side: THREE.DoubleSide });
-    data.greens.forEach((g) => {
-      const m = createFlatPolygonMesh(g.points, 0.022, greenMat);
-      if (m) worldGroup.add(m);
-    });
+    // 0 & 1. Keep the single unified green grass ground uninterrupted (no overlapping flat landuse/forest sheets that hide grass or flicker).
+    // Note: data.zones and data.greens remain in mapData for minimap styling and tree scattering.
 
     // 2. Water Bodies
     const waterMat = new THREE.MeshStandardMaterial({
-      color: lc(0x267c94), roughness: 0.20, metalness: 0.35, side: THREE.DoubleSide
+      color: lc(0x267c94), roughness: 0.20, metalness: 0.35, side: THREE.DoubleSide,
+      polygonOffset: true, polygonOffsetFactor: -4, polygonOffsetUnits: -4
     });
     data.waters.forEach((w) => {
       if (w.isLine) {
-        const geo = buildRibbonGeometry(w.points, w.width || 9, 0.032);
-        worldGroup.add(new THREE.Mesh(geo, waterMat));
+        const geo = buildRibbonGeometry(w.points, w.width || 9, 0.10);
+        const wm = new THREE.Mesh(geo, waterMat);
+        wm.renderOrder = 4;
+        worldGroup.add(wm);
       } else {
-        const m = createFlatPolygonMesh(w.points, 0.032, waterMat);
-        if (m) worldGroup.add(m);
+        const m = createFlatPolygonMesh(w.points, 0.10, waterMat);
+        if (m) {
+          m.renderOrder = 4;
+          worldGroup.add(m);
+        }
       }
     });
 
     // 3. Roads + center dashed markings on main roads
     const roadMats = {};
-    const shoulderMat = new THREE.MeshLambertMaterial({ color: lc(0x9c8c72) });
-    const dashMat = new THREE.MeshBasicMaterial({ color: lc(0xe3d8c2) });
+    const shoulderMat = new THREE.MeshLambertMaterial({
+      color: lc(0x9c8c72),
+      polygonOffset: true, polygonOffsetFactor: -4, polygonOffsetUnits: -4
+    });
+    const dashMat = new THREE.MeshBasicMaterial({
+      color: lc(0xe3d8c2),
+      polygonOffset: true, polygonOffsetFactor: -8, polygonOffsetUnits: -8
+    });
 
     data.roads.forEach((r) => {
       if (r.points.length < 2) return;
       const w = getRoadWidth(r.type);
       const y = getRoadY(r.type);
       const col = getRoadColor(r.type);
-      if (!roadMats[col]) roadMats[col] = new THREE.MeshLambertMaterial({ color: lc(col) });
+      if (!roadMats[col]) {
+        roadMats[col] = new THREE.MeshLambertMaterial({
+          color: lc(col),
+          polygonOffset: true, polygonOffsetFactor: -6, polygonOffsetUnits: -6
+        });
+      }
 
       // Sandy shoulder under major/secondary roads
       if (w >= 7.0) {
-        const sg = buildRibbonGeometry(r.points, w + 1.8, y - 0.006);
-        worldGroup.add(new THREE.Mesh(sg, shoulderMat));
+        const sg = buildRibbonGeometry(r.points, w + 1.8, y - 0.014);
+        const sm = new THREE.Mesh(sg, shoulderMat);
+        sm.renderOrder = 5;
+        worldGroup.add(sm);
       }
       const rg = buildRibbonGeometry(r.points, w, y);
       const rm = new THREE.Mesh(rg, roadMats[col]);
       rm.receiveShadow = true;
+      rm.renderOrder = 6;
       worldGroup.add(rm);
 
       // Dashed center lane lines for primary/secondary/tertiary roads
@@ -1355,7 +1356,8 @@ function initGame() {
             const dash = new THREE.Mesh(new THREE.PlaneGeometry(0.28, 3.8), dashMat);
             dash.rotation.x = -Math.PI / 2;
             dash.rotation.z = -yaw;
-            dash.position.set(a.x + dx * d, y + 0.012, a.z + dz * d);
+            dash.position.set(a.x + dx * d, y + 0.022, a.z + dz * d);
+            dash.renderOrder = 7;
             worldGroup.add(dash);
           }
         }
@@ -1780,13 +1782,17 @@ function initGame() {
     const hairMat = new THREE.MeshStandardMaterial({ color: lc(0x1e1815), roughness: 0.9 });
     const shoeMat = new THREE.MeshStandardMaterial({ color: lc(0x3b2a1e), roughness: 0.85 });
 
-    // Contact shadow disc
+    // Contact shadow disc (depthWrite off + polygonOffset prevents shimmering)
     const shadowDisc = new THREE.Mesh(
       new THREE.CircleGeometry(0.55, 16),
-      new THREE.MeshBasicMaterial({ color: 0x000000, transparent: true, opacity: 0.42 })
+      new THREE.MeshBasicMaterial({
+        color: 0x000000, transparent: true, opacity: 0.40,
+        depthWrite: false, polygonOffset: true, polygonOffsetFactor: -10, polygonOffsetUnits: -10
+      })
     );
     shadowDisc.rotation.x = -Math.PI / 2;
-    shadowDisc.position.y = 0.04;
+    shadowDisc.position.y = 0.055;
+    shadowDisc.renderOrder = 8;
     g.add(shadowDisc);
 
     // Legs (pivoted at hip)
@@ -2066,13 +2072,17 @@ function initGame() {
     const headLightMat = new THREE.MeshBasicMaterial({ color: lc(0xfff4c2) });
     const brakeMat = new THREE.MeshBasicMaterial({ color: lc(0x8b1e1e) });
 
-    // Soft under-car shadow
+    // Soft under-car shadow (depthWrite off + polygonOffset prevents shimmering)
     const shadow = new THREE.Mesh(
       new THREE.PlaneGeometry(2.6, 5.0),
-      new THREE.MeshBasicMaterial({ color: 0x000000, transparent: true, opacity: 0.42 })
+      new THREE.MeshBasicMaterial({
+        color: 0x000000, transparent: true, opacity: 0.40,
+        depthWrite: false, polygonOffset: true, polygonOffsetFactor: -10, polygonOffsetUnits: -10
+      })
     );
     shadow.rotation.x = -Math.PI / 2;
-    shadow.position.y = 0.05;
+    shadow.position.y = 0.06;
+    shadow.renderOrder = 8;
     g.add(shadow);
 
     // Lower chassis
@@ -2207,7 +2217,7 @@ function initGame() {
   };
 
   let isPlaying = false;
-  let cameraMode = 0; // 0 = Close Eye-Level, 1 = First-Person Eye View, 2 = Wide, 3 = Overhead Map
+  let cameraMode = 0; // 0 = Close Eye-Level (default photo framing), 1 = Wide, 2 = Overhead Map
   let camYaw = Math.PI; // Behind player facing North toward temple
   let camPitch = 0.05; // Nearly level at character eye height
   let camSnapFrames = 0;
@@ -2241,7 +2251,7 @@ function initGame() {
       player.x = res.x; player.z = res.z; player.y = 0; player.vy = 0;
       player.yaw = car.yaw;
       player.inCar = false;
-      player.mesh.visible = (cameraMode !== 1);
+      player.mesh.visible = true;
       camSnapFrames = 2;
       updateActionPadMode();
       showToast("Exited car — walking");
@@ -2285,40 +2295,28 @@ function initGame() {
       player.inCar = false;
       updateActionPadMode();
     }
-    player.mesh.visible = (cameraMode !== 1);
+    player.mesh.visible = true;
     camYaw = Math.PI;
-    camPitch = cameraMode === 1 ? 0.0 : 0.05;
+    camPitch = 0.05;
     camManualTimer = 0;
     camSnapFrames = 2;
     showToast("Returned to Golden Temple");
   }
 
-  function updateCamButton() {
-    const camBtn = document.getElementById("btn-cam");
-    const camLabel = document.getElementById("btn-cam-label");
-    const labels = ["CLOSE", "EYE", "WIDE", "MAP"];
-    if (camLabel) camLabel.textContent = labels[cameraMode] || "CLOSE";
-    if (camBtn) camBtn.classList.toggle("highlight", cameraMode === 1);
-  }
-
   function cycleCamera() {
-    cameraMode = (cameraMode + 1) % 4;
-    player.mesh.visible = !player.inCar && cameraMode !== 1;
+    cameraMode = (cameraMode + 1) % 3;
+    player.mesh.visible = !player.inCar;
     if (cameraMode === 0) {
       camPitch = 0.05;
       camYaw = player.inCar ? car.yaw : player.yaw;
     } else if (cameraMode === 1) {
-      camPitch = 0.0;
-      camYaw = player.inCar ? car.yaw : player.yaw;
-    } else if (cameraMode === 2) {
-      camPitch = Math.max(camPitch, 0.2);
+      camPitch = Math.max(camPitch, 0.22);
     } else {
       camPitch = 0.88;
     }
     camSnapFrames = 2;
-    updateCamButton();
-    const names = ["Close Eye-Level Cam", "First-Person Eye View", "Wide Follow Cam", "Overhead Map Cam"];
-    showToast(names[cameraMode], 1500);
+    const names = ["Close Follow Cam", "Wide Follow Cam", "Overhead Map Cam"];
+    showToast(names[cameraMode], 1400);
   }
 
   window.addEventListener("keydown", (e) => {
@@ -2347,12 +2345,9 @@ function initGame() {
     const dy = e.clientY - lastOrbitY;
     lastOrbitX = e.clientX;
     lastOrbitY = e.clientY;
-    camYaw -= dx * 0.0055;
-    if (cameraMode === 1) {
-      camPitch = clamp(camPitch + dy * 0.0042, -0.95, 0.85);
-    } else {
-      camPitch = clamp(camPitch + dy * 0.0042, -0.28, 1.0);
-    }
+    if (Math.hypot(dx, dy) < 0.7) return;
+    camYaw -= dx * 0.0052;
+    camPitch = clamp(camPitch + dy * 0.0038, -0.22, 0.95);
     camManualTimer = 2.6;
   });
   function releaseOrbit(e) {
@@ -2425,10 +2420,6 @@ function initGame() {
     });
   });
 
-  document.getElementById("btn-cam").addEventListener("pointerdown", (e) => {
-    e.preventDefault(); e.stopPropagation();
-    cycleCamera();
-  });
   document.getElementById("btn-car").addEventListener("pointerdown", (e) => {
     e.preventDefault(); e.stopPropagation();
     tryToggleCar();
@@ -2438,6 +2429,7 @@ function initGame() {
   // Start button
   document.getElementById("play-btn").addEventListener("click", () => {
     isPlaying = true;
+    cameraMode = 0;
     camPitch = 0.05;
     camYaw = player.yaw;
     camSnapFrames = 3;
@@ -2445,8 +2437,7 @@ function initGame() {
     document.getElementById("hud").classList.add("visible");
     setTouchVisible(isTouchDevice);
     updateActionPadMode();
-    updateCamButton();
-    showToast("Tap EYE to look through your character's eyes", 2800);
+    showToast("Explore Kushinagar · Walk or press E near the car", 2600);
   });
 
   // Minimap Zoom Toggle
@@ -2773,9 +2764,6 @@ function initGame() {
       } else {
         player.vx *= Math.pow(0.001, dt);
         player.vz *= Math.pow(0.001, dt);
-        if (cameraMode === 1) {
-          player.yaw = lerpAngle(player.yaw, camYaw, clamp(dt * 12, 0, 1));
-        }
       }
 
       if ((keys["Space"] || jumpJustPressed) && player.onGround) {
@@ -2800,7 +2788,7 @@ function initGame() {
       const moveSpd = Math.hypot(player.vx, player.vz);
       player.mesh.position.set(player.x, player.y, player.z);
       player.mesh.rotation.y = player.yaw;
-      player.parts.shadowDisc.position.y = -player.y + 0.04;
+      player.parts.shadowDisc.position.y = -player.y + 0.055;
       player.parts.shadowDisc.scale.setScalar(clamp(1 - player.y * 0.14, 0.45, 1));
 
       if (player.bones) {
@@ -2851,7 +2839,7 @@ function initGame() {
       }
     }
 
-    // Update Camera (Close Eye-Level, First-Person Eye View, Wide, Overhead Map)
+    // Update Camera (fixed crisp close-follow framing + Wide + Overhead Map)
     const targetX = player.inCar ? car.x : player.x;
     const targetZ = player.inCar ? car.z : player.z;
     const fwdX = Math.sin(camYaw);
@@ -2861,69 +2849,48 @@ function initGame() {
     const instant = camSnapFrames > 0;
     if (camSnapFrames > 0) camSnapFrames--;
 
-    if (cameraMode === 1) {
-      // First-person eye view: look directly through the character's eyes (or driver seat)
-      let eyeX, eyeY, eyeZ;
-      if (player.inCar) {
-        const cfx = Math.sin(car.yaw), cfz = Math.cos(car.yaw);
-        eyeX = car.x + cfx * 0.35;
-        eyeZ = car.z + cfz * 0.35;
-        eyeY = 1.48;
-      } else {
-        const moveSpdNow = Math.hypot(player.vx, player.vz);
-        const bob = (moveSpdNow > 0.4 && player.onGround) ? Math.sin(player.animPhase * 2.0) * 0.032 : 0;
-        eyeX = player.x + fwdX * 0.14;
-        eyeZ = player.z + fwdZ * 0.14;
-        eyeY = player.y + 1.68 + bob;
-      }
-      const fpSmooth = instant ? 1 : clamp(dt * 20, 0, 1);
-      camera.position.x = lerp(camera.position.x, eyeX, fpSmooth);
-      camera.position.y = lerp(camera.position.y, eyeY, fpSmooth);
-      camera.position.z = lerp(camera.position.z, eyeZ, fpSmooth);
-      const lookX = camera.position.x + fwdX * Math.cos(camPitch) * 14;
-      const lookY = camera.position.y - Math.sin(camPitch) * 14;
-      const lookZ = camera.position.z + fwdZ * Math.cos(camPitch) * 14;
-      camera.lookAt(lookX, lookY, lookZ);
-    } else {
-      let camDist = player.inCar ? 6.6 : 3.25;
-      let pitch = camPitch;
-      let anchorX = targetX;
-      let anchorZ = targetZ;
-      let anchorY = player.inCar ? 1.62 : player.y + 1.56;
-      let lookY = anchorY;
+    let camDist = player.inCar ? 6.6 : 3.25;
+    let pitch = camPitch;
+    let anchorX = targetX;
+    let anchorZ = targetZ;
+    let anchorY = player.inCar ? 1.62 : player.y + 1.56;
+    let lookY = anchorY;
 
-      if (cameraMode === 0 && !player.inCar) {
-        // Subtle over-the-shoulder offset so close character stays big & map ahead stays clear
-        anchorX += rightX * 0.34;
-        anchorZ += rightZ * 0.34;
-        lookY = player.y + 1.58;
-      } else if (cameraMode === 2) {
-        camDist = player.inCar ? 10.6 : 6.4;
-        pitch = Math.max(pitch, 0.22);
-        anchorY = player.inCar ? 1.6 : player.y + 1.45;
-        lookY = anchorY;
-      } else if (cameraMode === 3) {
-        camDist = 30;
-        pitch = 0.88;
-        anchorY = player.inCar ? 1.5 : player.y + 1.0;
-        lookY = anchorY;
-      }
-
-      const desiredX = anchorX - fwdX * Math.cos(pitch) * camDist;
-      const desiredZ = anchorZ - fwdZ * Math.cos(pitch) * camDist;
-      const minY = player.inCar ? 1.25 : 0.72;
-      const desiredY = Math.max(minY, anchorY + Math.sin(pitch) * camDist + (player.inCar ? 0.35 : 0.14));
-
-      const smooth = instant ? 1 : clamp(dt * 11, 0, 1);
-      camera.position.x = lerp(camera.position.x, desiredX, smooth);
-      camera.position.y = lerp(camera.position.y, desiredY, smooth);
-      camera.position.z = lerp(camera.position.z, desiredZ, smooth);
-      camera.lookAt(anchorX, lookY, anchorZ);
+    if (cameraMode === 0 && !player.inCar) {
+      // Exact close framing matching the screenshot: big clear character & open road ahead
+      anchorX += rightX * 0.34;
+      anchorZ += rightZ * 0.34;
+      lookY = player.y + 1.58;
+    } else if (cameraMode === 1) {
+      camDist = player.inCar ? 10.6 : 6.4;
+      pitch = Math.max(pitch, 0.22);
+      anchorY = player.inCar ? 1.6 : player.y + 1.45;
+      lookY = anchorY;
+    } else if (cameraMode === 2) {
+      camDist = 30;
+      pitch = 0.88;
+      anchorY = player.inCar ? 1.5 : player.y + 1.0;
+      lookY = anchorY;
     }
 
-    // Follow shadow frustum with player for razor sharp local shadows
-    sunLight.position.set(targetX + 85, 118, targetZ + 80);
-    sunLight.target.position.set(targetX, 0, targetZ);
+    const desiredX = anchorX - fwdX * Math.cos(pitch) * camDist;
+    const desiredZ = anchorZ - fwdZ * Math.cos(pitch) * camDist;
+    const minY = player.inCar ? 1.25 : 0.78;
+    const desiredY = Math.max(minY, anchorY + Math.sin(pitch) * camDist + (player.inCar ? 0.35 : 0.14));
+
+    // Frame-rate-independent exponential smoothing eliminates camera stutter/jitter
+    const smooth = instant ? 1 : (1 - Math.exp(-12 * dt));
+    camera.position.x = lerp(camera.position.x, desiredX, smooth);
+    camera.position.y = lerp(camera.position.y, desiredY, smooth);
+    camera.position.z = lerp(camera.position.z, desiredZ, smooth);
+    camera.lookAt(anchorX, lookY, anchorZ);
+
+    // Snap shadow frustum to texel grid so shadows never crawl or shimmer
+    const shTexel = (shRange * 2) / 1024;
+    const snapX = Math.round(targetX / shTexel) * shTexel;
+    const snapZ = Math.round(targetZ / shTexel) * shTexel;
+    sunLight.position.set(snapX + 85, 118, snapZ + 80);
+    sunLight.target.position.set(snapX, 0, snapZ);
 
     // Nearest named landmark readout
     let bestLm = namedLandmarks[0];
