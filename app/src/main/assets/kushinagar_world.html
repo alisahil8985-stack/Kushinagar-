@@ -1098,6 +1098,10 @@ function initGame() {
     const colors = [];
     const color = new THREE.Color();
     const eps = 1.25;
+    const stride = segments + 1;
+    const xs = new Float32Array(stride);
+    const zs = new Float32Array(stride);
+    const ys = new Float32Array(pos.count);
 
     for (let i = 0; i < pos.count; i++) {
       // Smooth non-uniform radial concentration: crisp ~5m spacing near spawn & town, seamless out to ±2050m coastline
@@ -1110,6 +1114,11 @@ function initGame() {
 
       const y = getTerrainHeight(x, z);
       pos.setXYZ(i, x, y, z);
+      const ix = i % stride;
+      const iz = (i - ix) / stride;
+      if (iz === 0) xs[ix] = x;
+      if (ix === 0) zs[iz] = z;
+      ys[i] = y;
 
       // Analytical finite-difference normal for silky-smooth hill shading
       const hL = getTerrainHeight(x - eps, z);
@@ -1135,6 +1144,8 @@ function initGame() {
       colors.push(color.r, color.g, color.b);
     }
 
+    terrainGrid = { halfSize, segments, stride, xs, zs, ys };
+
     geometry.setAttribute("color", new THREE.Float32BufferAttribute(colors, 3));
     norm.needsUpdate = true;
 
@@ -1148,6 +1159,77 @@ function initGame() {
     terrain.renderOrder = 0;
     targetScene.add(terrain);
     return terrain;
+  }
+
+  // Exact O(1) rendered-triangle height sampler (prevents player feet & car wheels sinking between hill vertices)
+  const OCEAN_Y = -22.0;
+  let terrainGrid = null;
+  const waterBodies = [];
+
+  function getTerrainMeshY(x, z) {
+    if (!terrainGrid) return getTerrainHeight(x, z);
+    const { halfSize, segments, stride, xs, zs, ys } = terrainGrid;
+    const ax = Math.min(1, Math.abs(x) / halfSize);
+    const az = Math.min(1, Math.abs(z) / halfSize);
+    const invX = (x < 0 ? -1 : 1) * ((-0.25 + Math.sqrt(0.0625 + 3.0 * ax)) / 1.5);
+    const invZ = (z < 0 ? -1 : 1) * ((-0.25 + Math.sqrt(0.0625 + 3.0 * az)) / 1.5);
+    const fx = clamp((invX + 1) * 0.5 * segments, 0, segments - 1e-6);
+    const fz = clamp((invZ + 1) * 0.5 * segments, 0, segments - 1e-6);
+    const ix = Math.floor(fx);
+    const iz = Math.floor(fz);
+    const x0 = xs[ix], x1 = xs[ix + 1];
+    const z0 = zs[iz], z1 = zs[iz + 1];
+    const u = clamp((x - x0) / ((x1 - x0) || 1), 0, 1);
+    const v = clamp((z - z0) / ((z1 - z0) || 1), 0, 1);
+    const i00 = iz * stride + ix;
+    const y00 = ys[i00];
+    const y10 = ys[i00 + 1];
+    const y01 = ys[i00 + stride];
+    const y11 = ys[i00 + stride + 1];
+    // Matches Three.js PlaneGeometry diagonal split: (a,c,b) and (c,d,b)
+    if (u + v <= 1) {
+      return y00 + u * (y10 - y00) + v * (y01 - y00);
+    }
+    return y11 + (1 - u) * (y01 - y11) + (1 - v) * (y10 - y11);
+  }
+
+  function getGroundY(x, z) {
+    let y = getTerrainMeshY(x, z);
+    // Keep feet/wheels above Ekana Stadium radial grassy hill (+0.02m)
+    const dTemple = Math.hypot(x - TEMPLE_POS.x, z - TEMPLE_POS.z);
+    if (dTemple <= PLATEAU_OUTER_R + 1.5) {
+      const hillY = getTerrainHeight(x, z) + 0.02;
+      if (hillY > y) y = hillY;
+    }
+    // Keep feet/wheels above Ekana Stadium paved South ramp (+0.085m)
+    if (Math.abs(x - TEMPLE_POS.x) <= 7.0 && z >= 8 && z <= 54) {
+      const rampY = getTerrainHeight(TEMPLE_POS.x, z) + 0.085;
+      if (rampY > y) y = rampY;
+    }
+    return y;
+  }
+
+  function getGroundNormal(x, z, outVec) {
+    const eps = 0.45;
+    const hL = getGroundY(x - eps, z);
+    const hR = getGroundY(x + eps, z);
+    const hD = getGroundY(x, z - eps);
+    const hU = getGroundY(x, z + eps);
+    outVec.set(hL - hR, 2 * eps, hD - hU).normalize();
+    return outVec;
+  }
+
+  function getWaterSurfaceY(x, z) {
+    let wy = OCEAN_Y;
+    for (let i = 0; i < waterBodies.length; i++) {
+      const wb = waterBodies[i];
+      if (x >= wb.minX && x <= wb.maxX && z >= wb.minZ && z <= wb.maxZ) {
+        if (pointInPolygon(x, z, wb.points) && wb.y > wy) {
+          wy = wb.y;
+        }
+      }
+    }
+    return wy;
   }
 
   // Deep teal ocean surrounding the hilly island (seated below lowest dry valley so sookhi mitti stays dry)
@@ -1172,7 +1254,7 @@ function initGame() {
       })
     );
     ocean.rotation.x = -Math.PI / 2;
-    ocean.position.y = -22.0;
+    ocean.position.y = OCEAN_Y;
     ocean.renderOrder = -1;
     scene.add(ocean);
 
@@ -1579,6 +1661,7 @@ function initGame() {
       color: lc(0x267c94), roughness: 0.20, metalness: 0.35, side: THREE.DoubleSide,
       polygonOffset: true, polygonOffsetFactor: -4, polygonOffsetUnits: -4
     });
+    waterBodies.length = 0;
     data.waters.forEach((w) => {
       if (w.isLine) {
         const geo = buildRibbonGeometry(w.points, w.width || 9, 0.10);
@@ -1587,14 +1670,20 @@ function initGame() {
         worldGroup.add(wm);
       } else {
         let minWaterY = Infinity;
+        let minX = Infinity, maxX = -Infinity, minZ = Infinity, maxZ = -Infinity;
         for (let k = 0; k < w.points.length; k++) {
-          const gy = getTerrainHeight(w.points[k].x, w.points[k].z);
+          const p = w.points[k];
+          const gy = getTerrainHeight(p.x, p.z);
           if (gy < minWaterY) minWaterY = gy;
+          if (p.x < minX) minX = p.x; if (p.x > maxX) maxX = p.x;
+          if (p.z < minZ) minZ = p.z; if (p.z > maxZ) maxZ = p.z;
         }
-        const m = createFlatPolygonMesh(w.points, (Number.isFinite(minWaterY) ? minWaterY : 0) + 0.14, waterMat);
+        const surfaceY = (Number.isFinite(minWaterY) ? minWaterY : 0) + 0.14;
+        const m = createFlatPolygonMesh(w.points, surfaceY, waterMat);
         if (m) {
           m.renderOrder = 4;
           worldGroup.add(m);
+          waterBodies.push({ points: w.points, y: surfaceY, minX, maxX, minZ, maxZ });
         }
       }
     });
@@ -2246,14 +2335,20 @@ function initGame() {
             rightForeArm: capture("RightForeArm"),
             leftUpLeg: capture("LeftUpLeg"),
             leftLeg: capture("LeftLeg"),
+            leftFoot: capture("LeftFoot"),
+            leftToe: capture("LeftToeBase"),
             rightUpLeg: capture("RightUpLeg"),
-            rightLeg: capture("RightLeg")
+            rightLeg: capture("RightLeg"),
+            rightFoot: capture("RightFoot"),
+            rightToe: capture("RightToeBase")
           };
 
           // Capture rest skeleton while model is still detached at neutral identity rotation (0,0,0)
           const neutralDstRest = captureRestSkeleton(model);
 
           player.glb = model;
+          player.glbBaseY = model.position.y;
+          player.glbFootLift = 0;
           player.bones = bones;
           player.mixer = new THREE.AnimationMixer(model);
           player.actions = {};
@@ -2629,12 +2724,23 @@ function initGame() {
 
   // Drivable Car
   const car = {
-    x: 5.5, z: 54,
+    x: 5.5, y: 0, z: 54,
+    vy: 0,
+    prevGroundY: 0,
+    slopeVy: 0,
+    airborne: false,
+    inWater: false,
+    waterToastShown: false,
+    suspOffset: 0,
+    suspVel: 0,
+    pitch: 0,
+    roll: 0,
     yaw: Math.PI, // Parked facing straight up the ramp toward Ekana Stadium
     speed: 0,
     steer: 0,
     radius: 1.95,
     mesh: new THREE.Group(),
+    shadow: null,
     wheels: [],
     brakeLights: [],
     bodyGroup: new THREE.Group()
@@ -2665,6 +2771,7 @@ function initGame() {
     shadow.rotation.x = -Math.PI / 2;
     shadow.position.y = 0.06;
     shadow.renderOrder = 8;
+    car.shadow = shadow;
     g.add(shadow);
 
     // Lower chassis
@@ -2728,10 +2835,12 @@ function initGame() {
       spinGroup.add(tire, hub);
       pivot.add(spinGroup);
       g.add(pivot);
-      car.wheels.push({ pivot, spinGroup, front: wc.front });
+      car.wheels.push({ pivot, spinGroup, front: wc.front, lx: wc.x, lz: wc.z, baseY: 0.4 });
     });
 
-    g.position.set(car.x, getTerrainHeight(car.x, car.z), car.z);
+    car.y = getGroundY(car.x, car.z);
+    car.prevGroundY = car.y;
+    g.position.set(car.x, car.y, car.z);
     g.rotation.y = car.yaw;
     scene.add(g);
   })();
@@ -3189,16 +3298,25 @@ function initGame() {
     showToast("Landed in Kushinagar! Tap Home for Ekana Stadium & Car", 2400);
   }
 
-  // Tire dust particles
+  // Tire dust & water wake splash particles
   const dustParticles = [];
   const dustGeo = new THREE.SphereGeometry(0.28, 5, 4);
   const dustMat = new THREE.MeshBasicMaterial({ color: lc(0xd4bfa0), transparent: true, opacity: 0.42 });
+  const splashMat = new THREE.MeshBasicMaterial({ color: lc(0xdff8ff), transparent: true, opacity: 0.56 });
   function spawnDust(x, z) {
-    if (dustParticles.length > 36) return;
+    if (dustParticles.length > 44) return;
     const m = new THREE.Mesh(dustGeo, dustMat.clone());
-    m.position.set(x, getTerrainHeight(x, z) + 0.22, z);
+    m.position.set(x, getGroundY(x, z) + 0.22, z);
     scene.add(m);
-    dustParticles.push({ mesh: m, life: 0.55, maxLife: 0.55, vy: 0.9 + Math.random() * 0.6 });
+    dustParticles.push({ mesh: m, life: 0.55, maxLife: 0.55, vy: 0.9 + Math.random() * 0.6, maxAlpha: 0.36 });
+  }
+  function spawnSplash(x, wy, z, scale = 1.0) {
+    if (dustParticles.length > 48) return;
+    const m = new THREE.Mesh(dustGeo, splashMat.clone());
+    m.scale.setScalar(scale);
+    m.position.set(x, wy + 0.14, z);
+    scene.add(m);
+    dustParticles.push({ mesh: m, life: 0.62, maxLife: 0.62, vy: 1.5 + Math.random() * 1.4, maxAlpha: 0.58 });
   }
 
   // =========================================================================
@@ -3283,7 +3401,7 @@ function initGame() {
         exitZ = car.z + rightZ * 2.55;
       }
       const res = resolveCircleColliders(exitX, exitZ, player.radius);
-      player.x = res.x; player.z = res.z; player.y = getTerrainHeight(res.x, res.z); player.vy = 0;
+      player.x = res.x; player.z = res.z; player.y = getGroundY(res.x, res.z); player.vy = 0; player.onGround = true;
       player.yaw = car.yaw;
       player.inCar = false;
       player.mesh.visible = true;
@@ -3390,11 +3508,14 @@ function initGame() {
     camera.updateProjectionMatrix();
     scene.fog.density = 0.00088;
 
-    player.x = 0; player.z = 52; player.y = getTerrainHeight(0, 52); player.vy = 0; player.vx = 0; player.vz = 0; player.yaw = Math.PI; player.onGround = true;
+    player.x = 0; player.z = 52; player.y = getGroundY(0, 52); player.vy = 0; player.vx = 0; player.vz = 0; player.yaw = Math.PI; player.onGround = true;
     player.mesh.position.set(player.x, player.y, player.z);
     player.mesh.rotation.set(0, player.yaw, 0);
-    car.x = 5.5; car.z = 54; car.yaw = Math.PI; car.speed = 0;
-    car.mesh.position.set(car.x, getTerrainHeight(car.x, car.z), car.z);
+    car.x = 5.5; car.z = 54; car.y = getGroundY(5.5, 54); car.prevGroundY = car.y;
+    car.vy = 0; car.slopeVy = 0; car.airborne = false; car.inWater = false; car.suspOffset = 0; car.suspVel = 0;
+    car.yaw = Math.PI; car.speed = 0; car.pitch = 0; car.roll = 0;
+    car.mesh.position.set(car.x, car.y, car.z);
+    car.bodyGroup.rotation.set(0, 0, 0);
     if (player.inCar) {
       player.inCar = false;
     }
@@ -4018,35 +4139,37 @@ function initGame() {
         const res = resolveCircleColliders(player.x, player.z, player.radius);
         player.x = res.x;
         player.z = res.z;
-        finishLanding(getTerrainHeight(player.x, player.z));
+        finishLanding(getGroundY(player.x, player.z));
       }
     } else if (player.inCar) {
-      // ---- Driving Physics ----
+      // ---- Driving, Amphibious Swimming & Real Hill-Jump Flying Physics ----
       let throttle = moveForward;
       let steerInput = -moveRight; // Right = clockwise (decrease yaw)
       if (touchState.run && throttle === 0) throttle = -0.8; // Touch REV button
+      const boostActive = !!(keys["ShiftLeft"] || keys["ShiftRight"]) && throttle > 0.05;
 
-      const maxFwd = 29.0; // ~104 km/h
-      const maxRev = 10.0;
-      const accel = throttle >= 0 ? 18.5 : 14.5;
+      const maxFwd = car.inWater ? 22.0 : (boostActive ? 45.0 : 35.0);
+      const maxRev = car.inWater ? 9.5 : 11.5;
+      const accel = car.inWater ? 15.0 : (boostActive ? 29.0 : (throttle >= 0 ? 22.5 : 16.0));
 
       if (Math.abs(throttle) > 0.05) {
         car.speed += throttle * accel * dt;
       } else {
-        car.speed *= Math.pow(0.28, dt);
+        car.speed *= Math.pow(car.inWater ? 0.35 : (car.airborne ? 0.90 : 0.28), dt);
       }
-      if (handbrake) {
-        car.speed *= Math.pow(0.06, dt);
+      if (handbrake && !car.airborne) {
+        car.speed *= Math.pow(car.inWater ? 0.22 : 0.06, dt);
       }
       car.speed = clamp(car.speed, -maxRev, maxFwd);
 
       const speedFactor = clamp(Math.abs(car.speed) / 4.2, 0, 1);
       const dirSign = car.speed >= -0.2 ? 1 : -1;
-      const turnRate = (handbrake ? 2.85 : 2.15) * (1 - clamp(Math.abs(car.speed) / 48, 0, 0.35));
+      const turnRate = (car.airborne ? 0.9 : (handbrake ? 2.85 : (car.inWater ? 1.85 : 2.15))) * (1 - clamp(Math.abs(car.speed) / 56, 0, 0.35));
       car.steer = lerp(car.steer, steerInput * 0.45, 10 * dt);
       car.yaw += steerInput * turnRate * speedFactor * dirSign * dt;
 
       const fx = Math.sin(car.yaw), fz = Math.cos(car.yaw);
+      const rightX = Math.cos(car.yaw), rightZ = -Math.sin(car.yaw);
       const nextX = car.x + fx * car.speed * dt;
       const nextZ = car.z + fz * car.speed * dt;
       const col = resolveCircleColliders(nextX, nextZ, car.radius);
@@ -4055,39 +4178,157 @@ function initGame() {
         car.speed *= 0.42;
       }
 
-      // Update car transform, hill elevation & smooth slope pitch/roll
-      const carGroundY = getTerrainHeight(car.x, car.z);
-      const carFy = getTerrainHeight(car.x + fx * 1.8, car.z + fz * 1.8);
-      const carBy = getTerrainHeight(car.x - fx * 1.8, car.z - fz * 1.8);
-      const carRx = Math.cos(car.yaw), carRz = -Math.sin(car.yaw);
-      const carRy = getTerrainHeight(car.x + carRx * 0.9, car.z + carRz * 0.9);
-      const carLy = getTerrainHeight(car.x - carRx * 0.9, car.z - carRz * 0.9);
-      const slopePitch = -Math.atan2(carFy - carBy, 3.6);
-      const slopeRoll = Math.atan2(carRy - carLy, 1.8);
-      car.mesh.position.set(car.x, carGroundY, car.z);
-      car.mesh.rotation.y = car.yaw;
-      car.bodyGroup.rotation.z = lerp(car.bodyGroup.rotation.z, slopeRoll - steerInput * speedFactor * 0.055, 9 * dt);
-      car.bodyGroup.rotation.x = lerp(car.bodyGroup.rotation.x, slopePitch + (handbrake && Math.abs(car.speed) > 4 ? 0.045 : -throttle * 0.025), 9 * dt);
+      // Exact rendered-triangle ground heights under car center & all 4 wheels
+      const centerGroundY = getGroundY(car.x, car.z);
+      const waterY = getWaterSurfaceY(car.x, car.z);
+      const wheelGrounds = car.wheels.map((w) => {
+        const wx = car.x + rightX * w.lx + fx * w.lz;
+        const wz = car.z + rightZ * w.lx + fz * w.lz;
+        return getGroundY(wx, wz);
+      });
+      const flG = wheelGrounds[0], frG = wheelGrounds[1], rlG = wheelGrounds[2], rrG = wheelGrounds[3];
+      const avg4G = (flG + frG + rlG + rrG) * 0.25;
+      const supportGroundY = Math.max(centerGroundY, avg4G, (flG + rrG) * 0.5, (frG + rlG) * 0.5);
+      const overWater = waterY > supportGroundY + 0.14;
+      const waveBob = Math.sin(t * 2.6 + car.x * 0.08) * 0.14 + Math.cos(t * 1.9 + car.z * 0.08) * 0.07;
+      const supportY = overWater ? (waterY - 0.12 + waveBob) : supportGroundY;
 
-      car.wheels.forEach((w) => {
+      // Track vertical slope speed for natural hill-crest airborne launch
+      const rawSlopeVy = (supportGroundY - car.prevGroundY) / Math.max(dt, 0.004);
+      car.prevGroundY = supportGroundY;
+      car.slopeVy = lerp(car.slopeVy, clamp(rawSlopeVy, -14, 24), clamp(dt * 10, 0, 1));
+
+      // Vertical physics: Swim buoyancy vs Ballistic Hill Flight vs Solid Ground Grip
+      const wasAirborne = car.airborne;
+      const wasInWater = car.inWater;
+      if (car.airborne) {
+        // Real parabolic gravity + gentle aerodynamic lift when moving fast forward
+        const aeroLift = clamp(Math.abs(car.speed) * 0.095, 0, 4.4);
+        car.vy -= (18.8 - aeroLift) * dt;
+        car.y += car.vy * dt;
+        if (car.y <= supportY) {
+          const impactVy = Math.abs(car.vy);
+          car.y = supportY;
+          car.vy = 0;
+          car.airborne = false;
+          if (overWater) {
+            car.inWater = true;
+            const bx = car.x - fx * 1.2, bz = car.z - fz * 1.2;
+            spawnSplash(bx + rightX * 1.0, waterY, bz + rightZ * 1.0, 1.5);
+            spawnSplash(bx - rightX * 1.0, waterY, bz - rightZ * 1.0, 1.5);
+            spawnSplash(car.x + fx * 1.4, waterY, car.z + fz * 1.4, 1.3);
+          } else {
+            car.inWater = false;
+            car.suspVel -= Math.min(8.5, impactVy * 0.42);
+            if (impactVy > 2.5) {
+              const bx = car.x - fx * 1.6, bz = car.z - fz * 1.6;
+              spawnDust(bx + rightX * 0.9, bz + rightZ * 0.9);
+              spawnDust(bx - rightX * 0.9, bz - rightZ * 0.9);
+            }
+          }
+        }
+      } else if (overWater) {
+        car.inWater = true;
+        if (!wasInWater && !car.waterToastShown) {
+          car.waterToastShown = true;
+          showToast("Water Swim Mode — car tair rahi hai!", 2200);
+        }
+        // Smooth buoyant spring floating on ocean/pond waves
+        const floatErr = supportY - car.y;
+        car.vy += floatErr * 22.0 * dt;
+        car.vy *= Math.pow(0.08, dt);
+        car.y += car.vy * dt;
+        if (car.y < waterY - 0.65) { car.y = waterY - 0.65; car.vy = Math.max(0, car.vy); }
+      } else {
+        car.inWater = false;
+        // Launch realistically into the air off hill crests when driving fast uphill (frame-rate independent)!
+        const crestBreak = car.slopeVy - rawSlopeVy;
+        if (car.slopeVy > 2.2 && Math.abs(car.speed) > 10.0 && crestBreak > 3.2) {
+          car.airborne = true;
+          car.vy = Math.max(4.4, car.slopeVy * 1.05 + Math.abs(car.speed) * 0.085);
+          car.y += car.vy * dt;
+        } else {
+          car.y = supportY;
+          car.vy = 0;
+        }
+      }
+
+      // Damped landing suspension bounce
+      car.suspVel -= car.suspOffset * 58 * dt;
+      car.suspVel *= Math.pow(0.04, dt);
+      car.suspOffset = clamp(car.suspOffset + car.suspVel * dt, -0.22, 0.14);
+
+      // Compute smooth target pitch & roll for ground, swimming, or mid-air glide
+      let targetPitch = 0, targetRoll = 0;
+      if (car.airborne) {
+        targetPitch = -clamp(car.vy * 0.032, -0.45, 0.48);
+        targetRoll = -steerInput * 0.16;
+      } else if (car.inWater) {
+        const wavePitch = Math.cos(t * 2.1 + car.x * 0.09) * 0.045;
+        const waveRoll = Math.sin(t * 2.4 + car.z * 0.09) * 0.055;
+        targetPitch = wavePitch - clamp(car.speed / 28, -0.09, 0.15);
+        targetRoll = waveRoll - steerInput * speedFactor * 0.11;
+      } else {
+        const frontAvg = (flG + frG) * 0.5;
+        const rearAvg = (rlG + rrG) * 0.5;
+        const rightAvg = (frG + rrG) * 0.5;
+        const leftAvg = (flG + rlG) * 0.5;
+        targetPitch = -Math.atan2(frontAvg - rearAvg, 2.66) + (handbrake && Math.abs(car.speed) > 4 ? 0.045 : -throttle * 0.028);
+        targetRoll = Math.atan2(rightAvg - leftAvg, 2.04) - steerInput * speedFactor * 0.055;
+      }
+
+      car.pitch = lerp(car.pitch, targetPitch, clamp((car.airborne ? 4.5 : 10.5) * dt, 0, 1));
+      car.roll = lerp(car.roll, targetRoll, clamp((car.airborne ? 4.5 : 10.5) * dt, 0, 1));
+
+      car.mesh.position.set(car.x, car.y, car.z);
+      car.mesh.rotation.y = car.yaw;
+      car.bodyGroup.position.y = car.suspOffset;
+      car.bodyGroup.rotation.x = car.pitch;
+      car.bodyGroup.rotation.z = car.roll;
+
+      // Ground contact shadow stays glued to actual terrain/water below flying car
+      if (car.shadow) {
+        const aglCar = Math.max(0, car.y - supportY);
+        car.shadow.position.y = (supportY - car.y) + 0.07;
+        car.shadow.scale.setScalar(clamp(1 - aglCar * 0.045, 0.35, 1.0));
+        car.shadow.material.opacity = clamp(0.40 - aglCar * 0.022, 0.08, 0.40);
+      }
+
+      // Independent per-wheel suspension keeps every tire seated cleanly on uneven bumps
+      car.wheels.forEach((w, idx) => {
         w.spinGroup.rotation.x += (car.speed / 0.4) * dt;
         if (w.front) w.pivot.rotation.y = car.steer;
+        let targetWy = w.baseY;
+        if (car.airborne) {
+          targetWy = w.baseY - 0.14;
+        } else if (car.inWater) {
+          targetWy = w.baseY - 0.06;
+        } else {
+          const wheelOffset = clamp(wheelGrounds[idx] - car.y, -0.18, 0.24);
+          targetWy = clamp(w.baseY + wheelOffset, 0.24, 0.64);
+        }
+        w.pivot.position.y = lerp(w.pivot.position.y, targetWy, clamp(dt * 18, 0, 1));
       });
       car.brakeLights.forEach((bl) => {
         bl.material.color.setHex(handbrake || throttle < -0.1 ? 0xff2b2b : 0x6b1616).convertSRGBToLinear();
       });
 
-      // Dust trail at speed or drift
+      // Dust trail on land, foamy aqua wake splashes when swimming!
       dustTimer += dt;
-      if (dustTimer > 0.065 && (Math.abs(car.speed) > 9 || (handbrake && Math.abs(car.speed) > 3.5))) {
+      if (car.inWater && dustTimer > 0.07 && Math.abs(car.speed) > 1.8) {
         dustTimer = 0;
         const bx = car.x - fx * 1.9, bz = car.z - fz * 1.9;
-        spawnDust(bx + Math.cos(car.yaw) * 0.85, bz - Math.sin(car.yaw) * 0.85);
-        spawnDust(bx - Math.cos(car.yaw) * 0.85, bz + Math.sin(car.yaw) * 0.85);
+        spawnSplash(bx + rightX * 1.0, waterY, bz + rightZ * 1.0, 0.95);
+        spawnSplash(bx - rightX * 1.0, waterY, bz - rightZ * 1.0, 0.95);
+      } else if (!car.airborne && !car.inWater && dustTimer > 0.065 && (Math.abs(car.speed) > 9 || (handbrake && Math.abs(car.speed) > 3.5))) {
+        dustTimer = 0;
+        const bx = car.x - fx * 1.9, bz = car.z - fz * 1.9;
+        spawnDust(bx + rightX * 0.85, bz + rightZ * 0.85);
+        spawnDust(bx - rightX * 0.85, bz - rightZ * 0.85);
       }
 
       // Sync player location
-      player.x = car.x; player.z = car.z; player.yaw = car.yaw;
+      player.x = car.x; player.y = car.y; player.z = car.z; player.yaw = car.yaw;
       speedValEl.textContent = String(Math.round(Math.abs(car.speed) * 3.6));
       promptEl.classList.remove("visible");
       btnCarEl.classList.remove("highlight");
@@ -4097,6 +4338,7 @@ function initGame() {
         const targetYaw = car.speed >= 0 ? car.yaw : car.yaw + Math.PI;
         camYaw = lerpAngle(camYaw, targetYaw, clamp(dt * 3.6, 0, 1));
       }
+      void wasAirborne;
     } else {
       // ---- Third-Person Walking / Running / Jumping ----
       const mag = Math.hypot(moveForward, moveRight);
@@ -4134,25 +4376,58 @@ function initGame() {
       const col = resolveCircleColliders(nextX, nextZ, player.radius);
       player.x = col.x; player.z = col.z;
 
-      const groundY = getTerrainHeight(player.x, player.z);
-      player.vy -= 22.5 * dt;
-      player.y += player.vy * dt;
-      if (player.y <= groundY) {
-        player.y = groundY;
-        player.vy = 0;
+      const groundY = getGroundY(player.x, player.z);
+      const waterY = getWaterSurfaceY(player.x, player.z);
+      const inWaterPlayer = waterY > groundY + 0.85;
+      if (inWaterPlayer) {
+        // Gentle buoyant floating if player walks into ocean/pond water
+        const floatY = waterY - 0.82 + Math.sin(t * 2.5) * 0.08;
+        player.vy += (floatY - player.y) * 16.0 * dt;
+        player.vy *= Math.pow(0.12, dt);
+        player.y += player.vy * dt;
         player.onGround = true;
-      } else if (player.onGround && player.y - groundY < 1.15) {
-        // Stick smoothly while walking or running down steeper hilly slopes
-        player.y = groundY;
-        player.vy = 0;
+        if (Math.hypot(player.vx, player.vz) > 0.8 && Math.random() < dt * 7) {
+          spawnSplash(player.x, waterY, player.z, 0.72);
+        }
+      } else {
+        player.vy -= 22.5 * dt;
+        player.y += player.vy * dt;
+        if (player.y <= groundY) {
+          player.y = groundY;
+          player.vy = 0;
+          player.onGround = true;
+        } else if (player.onGround && player.y - groundY < 1.15) {
+          // Stick smoothly while walking or running down steeper hilly slopes
+          player.y = groundY;
+          player.vy = 0;
+        }
       }
 
       // Update mesh & articulated walk/run/jump cycle
       const moveSpd = Math.hypot(player.vx, player.vz);
       player.mesh.position.set(player.x, player.y, player.z);
       player.mesh.rotation.y = player.yaw;
-      player.parts.shadowDisc.position.y = (groundY - player.y) + 0.06;
-      player.parts.shadowDisc.scale.setScalar(clamp(1 - (player.y - groundY) * 0.14, 0.45, 1));
+
+      // Tilt contact shadow disc smoothly onto the exact hill slope normal
+      if (!player._shadowNrm) {
+        player._shadowNrm = new THREE.Vector3(0, 1, 0);
+        player._upVec = new THREE.Vector3(0, 0, 1);
+        player._footWorld = new THREE.Vector3();
+      }
+      const shadowSurfaceY = inWaterPlayer ? waterY : groundY;
+      player.parts.shadowDisc.position.y = (shadowSurfaceY - player.y) + 0.065;
+      player.parts.shadowDisc.scale.setScalar(clamp(1 - Math.max(0, player.y - shadowSurfaceY) * 0.14, 0.45, 1));
+      if (!inWaterPlayer) {
+        getGroundNormal(player.x, player.z, player._shadowNrm);
+        // Convert world slope normal into player.mesh local space (undo player.yaw)
+        const cY = Math.cos(-player.yaw), sY = Math.sin(-player.yaw);
+        const lx = player._shadowNrm.x * cY + player._shadowNrm.z * sY;
+        const lz = -player._shadowNrm.x * sY + player._shadowNrm.z * cY;
+        player._shadowNrm.set(lx, player._shadowNrm.y, lz).normalize();
+        player.parts.shadowDisc.quaternion.setFromUnitVectors(player._upVec, player._shadowNrm);
+      } else {
+        player.parts.shadowDisc.rotation.set(-Math.PI / 2, 0, 0);
+      }
 
       if (player.hasLocomotion && player.mixer) {
         if (!player.onGround && player.actions.jump) {
@@ -4174,6 +4449,31 @@ function initGame() {
           playLocomotionAction("idle", 1.0, false);
         }
         player.mixer.update(dt);
+
+        // Live Mixamo foot-bone grounding so feet NEVER sink into flat or sloped hills ("pair kahi dase na")
+        if (player.glb && player.bones && player.onGround && !inWaterPlayer) {
+          player.mesh.updateMatrixWorld(true);
+          let maxLiftNeeded = 0;
+          const footEntries = [
+            { rec: player.bones.leftToe, pad: 0.045 },
+            { rec: player.bones.rightToe, pad: 0.045 },
+            { rec: player.bones.leftFoot, pad: 0.11 },
+            { rec: player.bones.rightFoot, pad: 0.11 }
+          ];
+          for (let fi = 0; fi < footEntries.length; fi++) {
+            const entry = footEntries[fi];
+            if (!entry.rec || !entry.rec.bone) continue;
+            entry.rec.bone.getWorldPosition(player._footWorld);
+            const localGround = getGroundY(player._footWorld.x, player._footWorld.z);
+            const needed = (localGround + entry.pad) - player._footWorld.y;
+            if (needed > maxLiftNeeded) maxLiftNeeded = needed;
+          }
+          const targetLift = clamp((player.glbFootLift || 0) + maxLiftNeeded, 0, 0.42);
+          player.glbFootLift = maxLiftNeeded > 0
+            ? lerp(player.glbFootLift || 0, targetLift, clamp(dt * 28, 0, 1))
+            : lerp(player.glbFootLift || 0, 0, clamp(dt * 8, 0, 1));
+          player.glb.position.y = (player.glbBaseY || 0) + player.glbFootLift;
+        }
       } else if (player.bones) {
         animateCyberBones(t, dt, moveSpd, isRunning, player.onGround);
       } else if (moveSpd > 0.35 && player.onGround) {
@@ -4218,7 +4518,7 @@ function initGame() {
         p.mesh.position.y += p.vy * dt;
         const s = 1 + (1 - p.life / p.maxLife) * 2.2;
         p.mesh.scale.setScalar(s);
-        p.mesh.material.opacity = 0.36 * (p.life / p.maxLife);
+        p.mesh.material.opacity = (p.maxAlpha || 0.36) * (p.life / p.maxLife);
       }
     }
 
@@ -4232,12 +4532,13 @@ function initGame() {
     const instant = camSnapFrames > 0;
     if (camSnapFrames > 0) camSnapFrames--;
 
-    const targetGroundY = getTerrainHeight(targetX, targetZ);
-    let camDist = player.inCar ? 6.6 : 3.25;
+    const targetGroundY = getGroundY(targetX, targetZ);
+    const carCamY = Math.max(car.y, targetGroundY);
+    let camDist = player.inCar ? 6.8 : 3.25;
     let pitch = camPitch;
     let anchorX = targetX;
     let anchorZ = targetZ;
-    let anchorY = player.inCar ? (targetGroundY + 1.62) : (player.y + 1.56);
+    let anchorY = player.inCar ? (carCamY + 1.62) : (player.y + 1.56);
     let lookY = anchorY;
 
     if (airState.mode === "plane") {
@@ -4265,18 +4566,18 @@ function initGame() {
     } else if (cameraMode === 1) {
       camDist = player.inCar ? 10.6 : 6.4;
       pitch = Math.max(pitch, 0.22);
-      anchorY = player.inCar ? (targetGroundY + 1.6) : (player.y + 1.45);
+      anchorY = player.inCar ? (carCamY + 1.6) : (player.y + 1.45);
       lookY = anchorY;
     } else if (cameraMode === 2) {
       camDist = 30;
       pitch = 0.88;
-      anchorY = player.inCar ? (targetGroundY + 1.5) : (player.y + 1.0);
+      anchorY = player.inCar ? (carCamY + 1.5) : (player.y + 1.0);
       lookY = anchorY;
     }
 
     const desiredX = anchorX - fwdX * Math.cos(pitch) * camDist;
     const desiredZ = anchorZ - fwdZ * Math.cos(pitch) * camDist;
-    const minY = airState.mode === "plane" ? 18 : getTerrainHeight(desiredX, desiredZ) + (player.inCar ? 1.25 : 0.78);
+    const minY = airState.mode === "plane" ? 18 : Math.max(getGroundY(desiredX, desiredZ), getWaterSurfaceY(desiredX, desiredZ) - 0.1) + (player.inCar ? 1.25 : 0.78);
     const desiredY = Math.max(minY, anchorY + Math.sin(pitch) * camDist + (airState.mode === "ground" ? (player.inCar ? 0.35 : 0.14) : 0));
 
     // Frame-rate-independent exponential smoothing eliminates camera stutter/jitter
