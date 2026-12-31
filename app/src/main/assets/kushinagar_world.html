@@ -2037,7 +2037,13 @@ function initGame() {
         candidates.push({ idx: i, dSq });
       }
       candidates.sort((a, b) => a.dSq - b.dSq);
-      nearCount = Math.min(SAKURA_NEAR_MAX, candidates.length);
+      const maxNear = Math.min(
+        SAKURA_NEAR_MAX,
+        sakuraState.nearBarkIM.instanceMatrix.count,
+        sakuraState.nearBlossomIM.instanceMatrix.count,
+        sakuraState.nearShadowIM ? sakuraState.nearShadowIM.instanceMatrix.count : SAKURA_NEAR_MAX
+      );
+      nearCount = Math.min(maxNear, candidates.length);
       for (let k = 0; k < nearCount; k++) {
         const idx = candidates[k].idx;
         const tr = trees[idx];
@@ -2072,8 +2078,13 @@ function initGame() {
 
     // Distant & airplane view pink Sakura LOD (always covers all non-GLB trees seamlessly!)
     if (sakuraState.lodTrunkIM && sakuraState.lodCrownIM && sakuraState.lodCrownTopIM) {
+      const maxLod = Math.min(
+        sakuraState.lodTrunkIM.instanceMatrix.count,
+        sakuraState.lodCrownIM.instanceMatrix.count,
+        sakuraState.lodCrownTopIM.instanceMatrix.count
+      );
       let lodCount = 0;
-      for (let i = 0; i < trees.length; i++) {
+      for (let i = 0; i < trees.length && lodCount < maxLod; i++) {
         if (nearSet[i]) continue;
         const tr = trees[i];
         const s = tr.scale;
@@ -2272,13 +2283,13 @@ function initGame() {
     }
     if (sakuraState.lodCrownTopIM) {
       sakuraState.group.remove(sakuraState.lodCrownTopIM);
-      sakuraState.lodCrownTopIM.geometry.dispose();
       sakuraState.lodCrownTopIM.material.dispose();
       sakuraState.lodCrownTopIM = null;
     }
 
-    sakuraState.trees = positions;
-    const total = positions.length;
+    // Snapshot before scatterRealisticTrees appends into `positions` (shared spacing array)
+    sakuraState.trees = positions.slice();
+    const total = sakuraState.trees.length;
 
     const lodTrunkGeo = new THREE.CylinderGeometry(0.28, 0.50, 5.4, 6);
     const lodTrunkMat = new THREE.MeshLambertMaterial({ color: lc(0x5a3e31) });
@@ -2476,7 +2487,14 @@ function initGame() {
         candidates.push({ idx: i, dSq });
       }
       candidates.sort((a, b) => a.dSq - b.dSq);
-      nearCount = Math.min(REALISTIC_NEAR_MAX, candidates.length);
+      let maxNear = Math.min(
+        REALISTIC_NEAR_MAX,
+        realisticState.nearShadowIM ? realisticState.nearShadowIM.instanceMatrix.count : REALISTIC_NEAR_MAX
+      );
+      for (let m = 0; m < realisticState.nearIMs.length; m++) {
+        maxNear = Math.min(maxNear, realisticState.nearIMs[m].instanceMatrix.count);
+      }
+      nearCount = Math.min(maxNear, candidates.length);
       for (let k = 0; k < nearCount; k++) {
         const idx = candidates[k].idx;
         const tr = trees[idx];
@@ -2514,8 +2532,13 @@ function initGame() {
 
     // Distant & airplane view lush green multi-crown LOD for all remaining realistic trees
     if (realisticState.lodTrunkIM && realisticState.lodCrownIM && realisticState.lodCrownTopIM) {
+      const maxLod = Math.min(
+        realisticState.lodTrunkIM.instanceMatrix.count,
+        realisticState.lodCrownIM.instanceMatrix.count,
+        realisticState.lodCrownTopIM.instanceMatrix.count
+      );
       let lodCount = 0;
-      for (let i = 0; i < trees.length; i++) {
+      for (let i = 0; i < trees.length && lodCount < maxLod; i++) {
         if (nearSet[i]) continue;
         const tr = trees[i];
         const s = tr.scale;
@@ -2611,10 +2634,15 @@ function initGame() {
     }
 
     // Clear previous realistic LOD meshes (keep loaded GLB geometry/material cached)
+    const disposedGeos = new Set();
     ["lodTrunkIM", "lodCrownIM", "lodCrownTopIM"].forEach((k) => {
       if (realisticState[k]) {
         realisticState.group.remove(realisticState[k]);
-        realisticState[k].geometry.dispose();
+        const geo = realisticState[k].geometry;
+        if (geo && !disposedGeos.has(geo)) {
+          geo.dispose();
+          disposedGeos.add(geo);
+        }
         realisticState[k].material.dispose();
         realisticState[k] = null;
       }
