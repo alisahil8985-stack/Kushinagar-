@@ -1866,20 +1866,254 @@ function initGame() {
     );
   }
 
+  // =========================================================================
+  // 5b. 1000-TREE SAKURA FOREST (sakura_tree_01_-_low_poly_model.glb)
+  // Clusters of 1, 2, 3, and 4 with live near-GLB + distant pink LOD
+  // =========================================================================
+  const SAKURA_TARGET_COUNT = 1000;
+  const SAKURA_NEAR_MAX = 110;
+  const SAKURA_NEAR_RADIUS = 460;
+  const sakuraState = {
+    group: new THREE.Group(),
+    trees: [],
+    glbLoaded: false,
+    glbLoading: false,
+    glbBarkGeo: null,
+    glbBarkMat: null,
+    glbBlossomGeo: null,
+    glbBlossomMat: null,
+    nearBarkIM: null,
+    nearBlossomIM: null,
+    lodTrunkIM: null,
+    lodCrownIM: null,
+    lodCrownTopIM: null,
+    lastFocusX: Infinity,
+    lastFocusZ: Infinity,
+    lastAirMode: null,
+    dummy: new THREE.Object3D()
+  };
+  scene.add(sakuraState.group);
+
+  function loadSakuraTreeGlb() {
+    if (sakuraState.glbLoaded || sakuraState.glbLoading || !THREE.GLTFLoader) return;
+    sakuraState.glbLoading = true;
+    const loader = new THREE.GLTFLoader();
+    loader.load(
+      "./sakura_tree_01_-_low_poly_model.glb",
+      (gltf) => {
+        const root = gltf.scene;
+        root.position.set(0, 0, 0);
+        root.rotation.set(0, 0, 0);
+        root.scale.setScalar(1);
+        root.updateMatrixWorld(true);
+
+        const rawBox = new THREE.Box3().setFromObject(root);
+        const rawH = Math.max(0.01, rawBox.max.y - rawBox.min.y);
+        const targetH = 9.2;
+        const scaleF = targetH / rawH;
+        const yShift = -rawBox.min.y * scaleF;
+        const xCenter = -(rawBox.min.x + rawBox.max.x) * 0.5 * scaleF;
+        const zCenter = -(rawBox.min.z + rawBox.max.z) * 0.5 * scaleF;
+        const normMat = new THREE.Matrix4().compose(
+          new THREE.Vector3(xCenter, yShift, zCenter),
+          new THREE.Quaternion(),
+          new THREE.Vector3(scaleF, scaleF, scaleF)
+        );
+
+        let barkGeo = null, barkMat = null;
+        let blossomGeo = null, blossomMat = null;
+        root.traverse((obj) => {
+          if (!obj.isMesh || !obj.geometry) return;
+          const m = Array.isArray(obj.material) ? obj.material[0] : obj.material;
+          const mName = (m && m.name ? m.name : "").toLowerCase();
+          const g = obj.geometry.clone();
+          g.applyMatrix4(obj.matrixWorld);
+          g.applyMatrix4(normMat);
+          g.computeVertexNormals();
+          if (mName.includes("sakura") || mName.includes("leaf") || mName.includes("blossom") || (m && m.transparent)) {
+            const mat = m.clone();
+            // Cutout alphaTest eliminates transparent sorting flicker & runs fast across 100+ instances
+            mat.alphaTest = 0.42;
+            mat.transparent = false;
+            mat.depthWrite = true;
+            mat.side = THREE.DoubleSide;
+            mat.roughness = 0.88;
+            mat.metalness = 0.0;
+            blossomGeo = g;
+            blossomMat = mat;
+          } else {
+            const mat = m.clone();
+            mat.side = THREE.DoubleSide;
+            mat.roughness = 0.94;
+            mat.metalness = 0.0;
+            barkGeo = g;
+            barkMat = mat;
+          }
+        });
+
+        if (barkGeo && blossomGeo) {
+          sakuraState.glbBarkGeo = barkGeo;
+          sakuraState.glbBarkMat = barkMat;
+          sakuraState.glbBlossomGeo = blossomGeo;
+          sakuraState.glbBlossomMat = blossomMat;
+
+          const nearBarkIM = new THREE.InstancedMesh(barkGeo, barkMat, SAKURA_NEAR_MAX);
+          nearBarkIM.frustumCulled = false;
+          nearBarkIM.castShadow = false;
+          nearBarkIM.receiveShadow = true;
+          nearBarkIM.count = 0;
+
+          const nearBlossomIM = new THREE.InstancedMesh(blossomGeo, blossomMat, SAKURA_NEAR_MAX);
+          nearBlossomIM.frustumCulled = false;
+          nearBlossomIM.castShadow = true;
+          nearBlossomIM.receiveShadow = true;
+          nearBlossomIM.count = 0;
+
+          sakuraState.nearBarkIM = nearBarkIM;
+          sakuraState.nearBlossomIM = nearBlossomIM;
+          sakuraState.group.add(nearBarkIM, nearBlossomIM);
+          sakuraState.glbLoaded = true;
+          sakuraState.lastFocusX = Infinity; // force immediate refresh
+          updateSakuraLOD(player.x, player.z, airState.mode === "plane");
+          showToast(`Sakura trees loaded (${sakuraState.trees.length})!`, 2000);
+        }
+        sakuraState.glbLoading = false;
+      },
+      undefined,
+      () => {
+        sakuraState.glbLoading = false;
+      }
+    );
+  }
+
+  function updateSakuraLOD(focusX, focusZ, isAirborne) {
+    const trees = sakuraState.trees;
+    if (!trees || trees.length === 0) return;
+    const distMoved = Math.hypot(focusX - sakuraState.lastFocusX, focusZ - sakuraState.lastFocusZ);
+    if (distMoved < 28 && sakuraState.lastAirMode === isAirborne) return;
+
+    sakuraState.lastFocusX = focusX;
+    sakuraState.lastFocusZ = focusZ;
+    sakuraState.lastAirMode = isAirborne;
+
+    const dummy = sakuraState.dummy;
+    const useGlb = sakuraState.glbLoaded && !isAirborne && sakuraState.nearBarkIM && sakuraState.nearBlossomIM;
+    const nearSet = new Uint8Array(trees.length);
+    let nearCount = 0;
+
+    if (useGlb) {
+      const rSq = SAKURA_NEAR_RADIUS * SAKURA_NEAR_RADIUS;
+      const candidates = [];
+      for (let i = 0; i < trees.length; i++) {
+        const tr = trees[i];
+        const dx = tr.x - focusX, dz = tr.z - focusZ;
+        const dSq = dx * dx + dz * dz;
+        if (dSq <= rSq) candidates.push({ idx: i, dSq });
+      }
+      candidates.sort((a, b) => a.dSq - b.dSq);
+      nearCount = Math.min(SAKURA_NEAR_MAX, candidates.length);
+      for (let k = 0; k < nearCount; k++) {
+        const idx = candidates[k].idx;
+        const tr = trees[idx];
+        nearSet[idx] = 1;
+        dummy.position.set(tr.x, tr.y, tr.z);
+        dummy.rotation.set(tr.leanX, tr.yaw, tr.leanZ);
+        dummy.scale.setScalar(tr.scale);
+        dummy.updateMatrix();
+        sakuraState.nearBarkIM.setMatrixAt(k, dummy.matrix);
+        sakuraState.nearBlossomIM.setMatrixAt(k, dummy.matrix);
+      }
+      sakuraState.nearBarkIM.count = nearCount;
+      sakuraState.nearBlossomIM.count = nearCount;
+      sakuraState.nearBarkIM.instanceMatrix.needsUpdate = true;
+      sakuraState.nearBlossomIM.instanceMatrix.needsUpdate = true;
+    } else if (sakuraState.nearBarkIM && sakuraState.nearBlossomIM) {
+      sakuraState.nearBarkIM.count = 0;
+      sakuraState.nearBlossomIM.count = 0;
+    }
+
+    // Distant & airplane view pink Sakura LOD (always covers all non-GLB trees seamlessly!)
+    if (sakuraState.lodTrunkIM && sakuraState.lodCrownIM && sakuraState.lodCrownTopIM) {
+      let lodCount = 0;
+      for (let i = 0; i < trees.length; i++) {
+        if (nearSet[i]) continue;
+        const tr = trees[i];
+        const s = tr.scale;
+        dummy.position.set(tr.x, tr.y + 2.6 * s, tr.z);
+        dummy.rotation.set(tr.leanX, tr.yaw, tr.leanZ);
+        dummy.scale.set(s, s, s);
+        dummy.updateMatrix();
+        sakuraState.lodTrunkIM.setMatrixAt(lodCount, dummy.matrix);
+
+        dummy.position.set(tr.x, tr.y + 6.4 * s, tr.z);
+        dummy.rotation.set(tr.leanX * 2, tr.yaw + 0.5, tr.leanZ * 2);
+        dummy.scale.set(s * 1.18, s * 0.72, s * 1.15);
+        dummy.updateMatrix();
+        sakuraState.lodCrownIM.setMatrixAt(lodCount, dummy.matrix);
+
+        dummy.position.set(tr.x + Math.cos(tr.yaw) * 1.1 * s, tr.y + 7.5 * s, tr.z + Math.sin(tr.yaw) * 1.1 * s);
+        dummy.rotation.set(0, tr.yaw * 1.3, 0);
+        dummy.scale.set(s * 0.85, s * 0.62, s * 0.88);
+        dummy.updateMatrix();
+        sakuraState.lodCrownTopIM.setMatrixAt(lodCount, dummy.matrix);
+        lodCount++;
+      }
+      sakuraState.lodTrunkIM.count = lodCount;
+      sakuraState.lodCrownIM.count = lodCount;
+      sakuraState.lodCrownTopIM.count = lodCount;
+      sakuraState.lodTrunkIM.instanceMatrix.needsUpdate = true;
+      sakuraState.lodCrownIM.instanceMatrix.needsUpdate = true;
+      sakuraState.lodCrownTopIM.instanceMatrix.needsUpdate = true;
+    }
+  }
+
   function scatterTrees(data, buildings) {
+    // Fast spatial hash grid so 1000-tree spacing checks run in O(1)
+    const CELL = 20;
+    const grid = new Map();
     const positions = [];
+    const minDistSq = 5.2 * 5.2;
+
+    function addToGrid(x, z, idx) {
+      const cx = Math.floor(x / CELL), cz = Math.floor(z / CELL);
+      const key = `${cx},${cz}`;
+      let arr = grid.get(key);
+      if (!arr) { arr = []; grid.set(key, arr); }
+      arr.push(idx);
+    }
+
+    function tooCloseToTree(x, z) {
+      const cx = Math.floor(x / CELL), cz = Math.floor(z / CELL);
+      for (let dx = -1; dx <= 1; dx++) {
+        for (let dz = -1; dz <= 1; dz++) {
+          const arr = grid.get(`${cx + dx},${cz + dz}`);
+          if (!arr) continue;
+          for (let i = 0; i < arr.length; i++) {
+            const t = positions[arr[i]];
+            const ex = x - t.x, ez = z - t.z;
+            if (ex * ex + ez * ez < minDistSq) return true;
+          }
+        }
+      }
+      return false;
+    }
 
     function isSafeForTree(x, z, minRoadPad) {
-      if (Math.abs(x) > PLAY_LIMIT - 8 || Math.abs(z) > PLAY_LIMIT - 8) return false;
-      // Keep Ekana Stadium plateau area & paved South ramp ("dalan") clear
-      if (x > -42 && x < 42 && z > -72 && z < 16) return false;
-      if (x > -10 && x < 10 && z >= 16 && z < 58) return false;
-      // Buildings check
+      if (Math.abs(x) > PLAY_LIMIT - 25 || Math.abs(z) > PLAY_LIMIT - 25) return false;
+      // Must be dry land well above ocean floor
+      const gy = getGroundY(x, z);
+      if (gy <= OCEAN_Y + 3.0) return false;
+      // Keep Ekana Stadium plateau & paved South ramp clear
+      if (x > -48 && x < 48 && z > -78 && z < 18) return false;
+      if (x > -12 && x < 12 && z >= 18 && z < 62) return false;
+      // Avoid GeoJSON water polygons
+      if (getWaterSurfaceY(x, z) > gy + 0.08) return false;
+      // Buildings clearance
       for (let i = 0; i < buildings.length; i++) {
         const b = buildings[i];
-        if (x > b.minX - 2.6 && x < b.maxX + 2.6 && z > b.minZ - 2.6 && z < b.maxZ + 2.6) return false;
+        if (x > b.minX - 3.6 && x < b.maxX + 3.6 && z > b.minZ - 3.6 && z < b.maxZ + 3.6) return false;
       }
-      // Roads check
+      // Roads clearance
       for (let i = 0; i < data.roads.length; i++) {
         const r = data.roads[i];
         const half = getRoadWidth(r.type) * 0.5 + minRoadPad;
@@ -1891,135 +2125,474 @@ function initGame() {
           if (distToSegmentSq(x, z, a.x, a.z, b.x, b.z) < halfSq) return false;
         }
       }
-      // Too close to existing tree
-      for (let i = 0; i < positions.length; i++) {
-        const t = positions[i];
-        const dx = x - t.x, dz = z - t.z;
-        if (dx * dx + dz * dz < 42) return false;
-      }
+      if (tooCloseToTree(x, z)) return false;
       return true;
     }
 
-    // Keep Ekana Stadium footprint clear of trees
+    function tryAddTree(x, z, roadPad) {
+      if (positions.length >= SAKURA_TARGET_COUNT) return false;
+      if (!isSafeForTree(x, z, roadPad)) return false;
+      const gy = getGroundY(x, z);
+      const idx = positions.length;
+      positions.push({
+        x,
+        y: gy - 0.22,
+        z,
+        yaw: Math.random() * Math.PI * 2,
+        scale: 0.78 + Math.random() * 0.48,
+        leanX: (Math.random() - 0.5) * 0.06,
+        leanZ: (Math.random() - 0.5) * 0.06
+      });
+      addToGrid(x, z, idx);
+      return true;
+    }
 
-    // Roadside trees
-    const maxRoadTrees = 280;
-    let added = 0;
-    for (let i = 0; i < data.roads.length && added < maxRoadTrees; i++) {
+    function pickClusterSize() {
+      const r = Math.random();
+      if (r < 0.30) return 1;      // solo
+      if (r < 0.60) return 2;      // pair
+      if (r < 0.82) return 3;      // trio grove
+      return 4;                    // 4-tree grove
+    }
+
+    function placeClusterAround(cx, cz, roadPad) {
+      const count = pickClusterSize();
+      let placed = 0;
+      if (!tryAddTree(cx, cz, roadPad)) return 0;
+      placed++;
+      for (let k = 1; k < count && positions.length < SAKURA_TARGET_COUNT; k++) {
+        for (let tries = 0; tries < 7; tries++) {
+          const ang = Math.random() * Math.PI * 2;
+          const dist = 6.2 + Math.random() * (count === 4 ? 8.5 : 6.2);
+          if (tryAddTree(cx + Math.cos(ang) * dist, cz + Math.sin(ang) * dist, roadPad)) {
+            placed++;
+            break;
+          }
+        }
+      }
+      return placed;
+    }
+
+    // 1. Scenic Sakura clusters along roads & around Ekana Stadium outer hillside (so visible immediately!)
+    for (let i = 0; i < data.roads.length && positions.length < 220; i++) {
       const r = data.roads[i];
       if (r.type === "footway" || r.type === "path") continue;
-      const offset = getRoadWidth(r.type) * 0.5 + 4.4;
-      for (let j = 0; j < r.points.length - 1 && added < maxRoadTrees; j++) {
+      const offset = getRoadWidth(r.type) * 0.5 + 6.5;
+      for (let j = 0; j < r.points.length - 1 && positions.length < 220; j++) {
         const a = r.points[j], b = r.points[j + 1];
         const len = Math.hypot(b.x - a.x, b.z - a.z);
-        if (len < 12) continue;
+        if (len < 18) continue;
         const dx = (b.x - a.x) / len, dz = (b.z - a.z) / len;
         const nx = -dz, nz = dx;
-        for (let d = 10; d < len - 6 && added < maxRoadTrees; d += 26) {
+        for (let d = 14; d < len - 10 && positions.length < 220; d += 44) {
           const side = ((j + Math.floor(d)) % 2 === 0) ? 1 : -1;
-          const tx = a.x + dx * d + nx * offset * side;
-          const tz = a.z + dz * d + nz * offset * side;
-          if (isSafeForTree(tx, tz, 2.1)) {
-            positions.push({ x: tx, z: tz, scale: 0.85 + Math.random() * 0.55, style: Math.random() < 0.28 ? 1 : 0 });
-            added++;
-          }
+          placeClusterAround(a.x + dx * d + nx * offset * side, a.z + dz * d + nz * offset * side, 3.2);
         }
       }
     }
 
-    // Trees inside green areas / parks
-    const maxGreenTrees = 260;
-    let gAdded = 0;
+    // 2. Sakura groves inside GeoJSON parks / green areas
     data.greens.forEach((g) => {
-      if (gAdded >= maxGreenTrees || g.points.length < 3) return;
+      if (positions.length >= 420 || g.points.length < 3) return;
       let minX = Infinity, maxX = -Infinity, minZ = Infinity, maxZ = -Infinity;
       g.points.forEach((p) => {
         if (p.x < minX) minX = p.x; if (p.x > maxX) maxX = p.x;
         if (p.z < minZ) minZ = p.z; if (p.z > maxZ) maxZ = p.z;
       });
-      const area = (maxX - minX) * (maxZ - minZ);
-      const tries = clamp(Math.floor(area / 320), 6, 48);
-      for (let t = 0; t < tries && gAdded < maxGreenTrees; t++) {
+      const clusters = clamp(Math.floor(((maxX - minX) * (maxZ - minZ)) / 2400), 2, 14);
+      for (let t = 0; t < clusters && positions.length < 420; t++) {
         const rx = minX + Math.random() * (maxX - minX);
         const rz = minZ + Math.random() * (maxZ - minZ);
-        if (pointInPolygon(rx, rz, g.points) && isSafeForTree(rx, rz, 2.6)) {
-          positions.push({ x: rx, z: rz, scale: 0.9 + Math.random() * 0.7, style: Math.random() < 0.22 ? 1 : 0 });
-          gAdded++;
+        if (pointInPolygon(rx, rz, g.points)) {
+          placeClusterAround(rx, rz, 3.4);
         }
       }
     });
 
-    // Subtle ambient countryside trees filling outer open fields
-    for (let t = 0; t < 180 && positions.length < 620; t++) {
-      const rx = (Math.random() - 0.5) * (WORLD_SIZE - 90);
-      const rz = (Math.random() - 0.5) * (WORLD_SIZE - 90);
-      if (isSafeForTree(rx, rz, 3.8)) {
-        positions.push({ x: rx, z: rz, scale: 0.95 + Math.random() * 0.65, style: Math.random() < 0.3 ? 1 : 0 });
+    // 3. Fill the entire hilly island uniformly until EXACTLY 1000 Sakura trees are placed in 1/2/3/4 clusters!
+    let guard = 0;
+    while (positions.length < SAKURA_TARGET_COUNT && guard < 12000) {
+      guard++;
+      const ang = Math.random() * Math.PI * 2;
+      const coastR = getIslandCoastRadius(ang) - 85;
+      const rad = Math.sqrt(Math.random()) * Math.min(PLAY_LIMIT - 35, coastR);
+      placeClusterAround(Math.cos(ang) * rad, Math.sin(ang) * rad, 3.6);
+    }
+
+    // Clear previous LOD meshes (keep loaded GLB geometry/material cached!)
+    if (sakuraState.lodTrunkIM) {
+      sakuraState.group.remove(sakuraState.lodTrunkIM);
+      sakuraState.lodTrunkIM.geometry.dispose();
+      sakuraState.lodTrunkIM.material.dispose();
+      sakuraState.lodTrunkIM = null;
+    }
+    if (sakuraState.lodCrownIM) {
+      sakuraState.group.remove(sakuraState.lodCrownIM);
+      sakuraState.lodCrownIM.geometry.dispose();
+      sakuraState.lodCrownIM.material.dispose();
+      sakuraState.lodCrownIM = null;
+    }
+    if (sakuraState.lodCrownTopIM) {
+      sakuraState.group.remove(sakuraState.lodCrownTopIM);
+      sakuraState.lodCrownTopIM.geometry.dispose();
+      sakuraState.lodCrownTopIM.material.dispose();
+      sakuraState.lodCrownTopIM = null;
+    }
+
+    sakuraState.trees = positions;
+    const total = positions.length;
+
+    const lodTrunkGeo = new THREE.CylinderGeometry(0.28, 0.50, 5.4, 6);
+    const lodTrunkMat = new THREE.MeshLambertMaterial({ color: lc(0x5a3e31) });
+    const lodCrownGeo = new THREE.DodecahedronGeometry(3.5, 1);
+    const lodCrownMat = new THREE.MeshLambertMaterial({ color: lc(0xffffff) });
+    const pinkPalette = [0xf7b2cf, 0xf295bd, 0xfcd1e3, 0xe880ae, 0xf5a8c9];
+    const tmpCol = new THREE.Color();
+
+    const lodTrunkIM = new THREE.InstancedMesh(lodTrunkGeo, lodTrunkMat, total);
+    lodTrunkIM.frustumCulled = false;
+    lodTrunkIM.castShadow = false;
+    lodTrunkIM.receiveShadow = true;
+
+    const lodCrownIM = new THREE.InstancedMesh(lodCrownGeo, lodCrownMat, total);
+    lodCrownIM.frustumCulled = false;
+    lodCrownIM.castShadow = false;
+    lodCrownIM.receiveShadow = false;
+
+    const lodCrownTopIM = new THREE.InstancedMesh(lodCrownGeo, lodCrownMat.clone(), total);
+    lodCrownTopIM.frustumCulled = false;
+    lodCrownTopIM.castShadow = false;
+    lodCrownTopIM.receiveShadow = false;
+
+    for (let i = 0; i < total; i++) {
+      tmpCol.setHex(pinkPalette[i % pinkPalette.length]).convertSRGBToLinear();
+      lodCrownIM.setColorAt(i, tmpCol);
+      tmpCol.setHex(pinkPalette[(i + 2) % pinkPalette.length]).convertSRGBToLinear();
+      lodCrownTopIM.setColorAt(i, tmpCol);
+    }
+    if (lodCrownIM.instanceColor) lodCrownIM.instanceColor.needsUpdate = true;
+    if (lodCrownTopIM.instanceColor) lodCrownTopIM.instanceColor.needsUpdate = true;
+
+    sakuraState.lodTrunkIM = lodTrunkIM;
+    sakuraState.lodCrownIM = lodCrownIM;
+    sakuraState.lodCrownTopIM = lodCrownTopIM;
+    sakuraState.group.add(lodTrunkIM, lodCrownIM, lodCrownTopIM);
+
+    sakuraState.lastFocusX = Infinity;
+    updateSakuraLOD(player.x, player.z, airState.mode === "plane");
+    loadSakuraTreeGlb();
+
+    // Add 500 realistic_tree.glb trees around the 1000 Sakura trees & open empty spaces
+    scatterRealisticTrees(data, buildings, grid, positions, isSafeForTree, addToGrid);
+  }
+
+  // =========================================================================
+  // 5c. 500 REALISTIC TREES (realistic_tree.glb) — added around Sakura & open land
+  // =========================================================================
+  const REALISTIC_TARGET_COUNT = 500;
+  const REALISTIC_NEAR_MAX = 32;
+  const REALISTIC_NEAR_RADIUS = 380;
+  const realisticState = {
+    group: new THREE.Group(),
+    trees: [],
+    glbLoaded: false,
+    glbLoading: false,
+    nearIMs: [], // array of InstancedMesh (leaves + branches + trunk)
+    lodTrunkIM: null,
+    lodCrownIM: null,
+    lodCrownTopIM: null,
+    lastFocusX: Infinity,
+    lastFocusZ: Infinity,
+    lastAirMode: null,
+    dummy: new THREE.Object3D()
+  };
+  scene.add(realisticState.group);
+
+  function loadRealisticTreeGlb() {
+    if (realisticState.glbLoaded || realisticState.glbLoading || !THREE.GLTFLoader) return;
+    realisticState.glbLoading = true;
+    const loader = new THREE.GLTFLoader();
+    loader.load(
+      "./realistic_tree.glb",
+      (gltf) => {
+        const root = gltf.scene;
+        root.position.set(0, 0, 0);
+        root.rotation.set(0, 0, 0);
+        root.scale.setScalar(1);
+        root.updateMatrixWorld(true);
+
+        const rawBox = new THREE.Box3().setFromObject(root);
+        const rawH = Math.max(0.01, rawBox.max.y - rawBox.min.y);
+        const targetH = 11.2;
+        const scaleF = targetH / rawH;
+        const yShift = -rawBox.min.y * scaleF;
+        const xCenter = -(rawBox.min.x + rawBox.max.x) * 0.5 * scaleF;
+        const zCenter = -(rawBox.min.z + rawBox.max.z) * 0.5 * scaleF;
+        const normMat = new THREE.Matrix4().compose(
+          new THREE.Vector3(xCenter, yShift, zCenter),
+          new THREE.Quaternion(),
+          new THREE.Vector3(scaleF, scaleF, scaleF)
+        );
+
+        const nearIMs = [];
+        root.traverse((obj) => {
+          if (!obj.isMesh || !obj.geometry) return;
+          const srcMat = Array.isArray(obj.material) ? obj.material[0] : obj.material;
+          const mName = (srcMat && srcMat.name ? srcMat.name : "").toLowerCase();
+          const isLeaves = mName.includes("leaf") || mName.includes("leaves") || mName.includes("crown") || (srcMat && srcMat.transparent);
+
+          const g = obj.geometry.clone();
+          g.applyMatrix4(obj.matrixWorld);
+          g.applyMatrix4(normMat);
+          if (!g.attributes.normal) g.computeVertexNormals();
+
+          // Convert KHR_materials_pbrSpecularGlossiness cleanly to MeshStandardMaterial for reliable InstancedMesh rendering
+          const matParams = {
+            color: lc(0xffffff),
+            roughness: isLeaves ? 0.86 : 0.94,
+            metalness: 0.0,
+            side: THREE.DoubleSide
+          };
+          if (srcMat && srcMat.map) {
+            if (srcMat.map.encoding !== undefined) srcMat.map.encoding = THREE.sRGBEncoding;
+            matParams.map = srcMat.map;
+          } else {
+            matParams.color = lc(isLeaves ? 0x3b7a36 : 0x564133);
+          }
+          if (srcMat && srcMat.normalMap) {
+            matParams.normalMap = srcMat.normalMap;
+          }
+          if (isLeaves) {
+            matParams.alphaTest = 0.42;
+            matParams.transparent = false;
+            matParams.depthWrite = true;
+          }
+
+          const mat = new THREE.MeshStandardMaterial(matParams);
+          const im = new THREE.InstancedMesh(g, mat, REALISTIC_NEAR_MAX);
+          im.frustumCulled = false;
+          im.castShadow = isLeaves;
+          im.receiveShadow = true;
+          im.count = 0;
+          nearIMs.push(im);
+        });
+
+        if (nearIMs.length > 0) {
+          realisticState.nearIMs = nearIMs;
+          nearIMs.forEach((im) => realisticState.group.add(im));
+          realisticState.glbLoaded = true;
+          realisticState.lastFocusX = Infinity;
+          updateRealisticTreeLOD(player.x, player.z, airState.mode === "plane");
+          showToast(`Realistic trees ready (${realisticState.trees.length})!`, 2000);
+        }
+        realisticState.glbLoading = false;
+      },
+      undefined,
+      () => {
+        realisticState.glbLoading = false;
+      }
+    );
+  }
+
+  function updateRealisticTreeLOD(focusX, focusZ, isAirborne) {
+    const trees = realisticState.trees;
+    if (!trees || trees.length === 0) return;
+    const distMoved = Math.hypot(focusX - realisticState.lastFocusX, focusZ - realisticState.lastFocusZ);
+    if (distMoved < 28 && realisticState.lastAirMode === isAirborne) return;
+
+    realisticState.lastFocusX = focusX;
+    realisticState.lastFocusZ = focusZ;
+    realisticState.lastAirMode = isAirborne;
+
+    const dummy = realisticState.dummy;
+    const useGlb = realisticState.glbLoaded && !isAirborne && realisticState.nearIMs.length > 0;
+    const nearSet = new Uint8Array(trees.length);
+    let nearCount = 0;
+
+    if (useGlb) {
+      const rSq = REALISTIC_NEAR_RADIUS * REALISTIC_NEAR_RADIUS;
+      const candidates = [];
+      for (let i = 0; i < trees.length; i++) {
+        const tr = trees[i];
+        const dx = tr.x - focusX, dz = tr.z - focusZ;
+        const dSq = dx * dx + dz * dz;
+        if (dSq <= rSq) candidates.push({ idx: i, dSq });
+      }
+      candidates.sort((a, b) => a.dSq - b.dSq);
+      nearCount = Math.min(REALISTIC_NEAR_MAX, candidates.length);
+      for (let k = 0; k < nearCount; k++) {
+        const idx = candidates[k].idx;
+        const tr = trees[idx];
+        nearSet[idx] = 1;
+        dummy.position.set(tr.x, tr.y, tr.z);
+        dummy.rotation.set(tr.leanX, tr.yaw, tr.leanZ);
+        dummy.scale.setScalar(tr.scale);
+        dummy.updateMatrix();
+        for (let m = 0; m < realisticState.nearIMs.length; m++) {
+          realisticState.nearIMs[m].setMatrixAt(k, dummy.matrix);
+        }
+      }
+      for (let m = 0; m < realisticState.nearIMs.length; m++) {
+        const im = realisticState.nearIMs[m];
+        im.count = nearCount;
+        im.instanceMatrix.needsUpdate = true;
+      }
+    } else {
+      for (let m = 0; m < realisticState.nearIMs.length; m++) {
+        realisticState.nearIMs[m].count = 0;
       }
     }
 
-    const roundTrees = positions.filter((p) => p.style === 0);
-    const ashokaTrees = positions.filter((p) => p.style === 1);
-
-    const trunkGeo = new THREE.CylinderGeometry(0.28, 0.44, 3.6, 6);
-    const trunkMat = new THREE.MeshLambertMaterial({ color: lc(0x5b3f28) });
-    const roundCrownGeo = new THREE.DodecahedronGeometry(2.6, 1);
-    const coneCrownGeo = new THREE.ConeGeometry(1.75, 6.2, 7);
-    const crownMat = new THREE.MeshLambertMaterial({ color: lc(0xffffff) });
-
-    const dummy = new THREE.Object3D();
-    const color = new THREE.Color();
-    const greens = [0x2d6e3a, 0x3b813e, 0x4b9146, 0x265d32, 0x568c44];
-
-    if (positions.length > 0) {
-      const trunkIM = new THREE.InstancedMesh(trunkGeo, trunkMat, positions.length);
-      positions.forEach((p, idx) => {
-        const ty = getTerrainHeight(p.x, p.z);
-        dummy.position.set(p.x, ty + 1.8 * p.scale, p.z);
-        dummy.rotation.set(0, idx * 1.1, 0);
-        dummy.scale.setScalar(p.scale);
+    // Distant & airplane view lush green multi-crown LOD for all remaining realistic trees
+    if (realisticState.lodTrunkIM && realisticState.lodCrownIM && realisticState.lodCrownTopIM) {
+      let lodCount = 0;
+      for (let i = 0; i < trees.length; i++) {
+        if (nearSet[i]) continue;
+        const tr = trees[i];
+        const s = tr.scale;
+        dummy.position.set(tr.x, tr.y + 3.2 * s, tr.z);
+        dummy.rotation.set(tr.leanX, tr.yaw, tr.leanZ);
+        dummy.scale.set(s, s, s);
         dummy.updateMatrix();
-        trunkIM.setMatrixAt(idx, dummy.matrix);
-      });
-      trunkIM.instanceMatrix.needsUpdate = true;
-      worldGroup.add(trunkIM);
+        realisticState.lodTrunkIM.setMatrixAt(lodCount, dummy.matrix);
+
+        dummy.position.set(tr.x, tr.y + 7.6 * s, tr.z);
+        dummy.rotation.set(tr.leanX * 2, tr.yaw + 0.6, tr.leanZ * 2);
+        dummy.scale.set(s * 1.15, s * 0.92, s * 1.12);
+        dummy.updateMatrix();
+        realisticState.lodCrownIM.setMatrixAt(lodCount, dummy.matrix);
+
+        dummy.position.set(tr.x + Math.cos(tr.yaw) * 1.2 * s, tr.y + 9.2 * s, tr.z + Math.sin(tr.yaw) * 1.2 * s);
+        dummy.rotation.set(0, tr.yaw * 1.5, 0);
+        dummy.scale.set(s * 0.86, s * 0.78, s * 0.88);
+        dummy.updateMatrix();
+        realisticState.lodCrownTopIM.setMatrixAt(lodCount, dummy.matrix);
+        lodCount++;
+      }
+      realisticState.lodTrunkIM.count = lodCount;
+      realisticState.lodCrownIM.count = lodCount;
+      realisticState.lodCrownTopIM.count = lodCount;
+      realisticState.lodTrunkIM.instanceMatrix.needsUpdate = true;
+      realisticState.lodCrownIM.instanceMatrix.needsUpdate = true;
+      realisticState.lodCrownTopIM.instanceMatrix.needsUpdate = true;
+    }
+  }
+
+  function scatterRealisticTrees(data, buildings, sharedGrid, sharedPositions, isSafeBase, addToSharedGrid) {
+    const realisticPositions = [];
+    const minRealisticDistSq = 6.4 * 6.4;
+    const CELL = 20;
+
+    function isClearForRealistic(x, z, roadPad) {
+      if (!isSafeBase(x, z, roadPad)) return false;
+      const cx = Math.floor(x / CELL), cz = Math.floor(z / CELL);
+      for (let dx = -1; dx <= 1; dx++) {
+        for (let dz = -1; dz <= 1; dz++) {
+          const arr = sharedGrid.get(`${cx + dx},${cz + dz}`);
+          if (!arr) continue;
+          for (let i = 0; i < arr.length; i++) {
+            const t = sharedPositions[arr[i]];
+            const ex = x - t.x, ez = z - t.z;
+            if (ex * ex + ez * ez < minRealisticDistSq) return false;
+          }
+        }
+      }
+      return true;
     }
 
-    if (roundTrees.length > 0) {
-      const crownIM = new THREE.InstancedMesh(roundCrownGeo, crownMat, roundTrees.length);
-      roundTrees.forEach((p, idx) => {
-        const ty = getTerrainHeight(p.x, p.z);
-        dummy.position.set(p.x, ty + 4.9 * p.scale, p.z);
-        dummy.rotation.set(idx * 0.4, idx * 1.3, 0);
-        dummy.scale.set(p.scale * 1.08, p.scale * 0.88, p.scale * 1.05);
-        dummy.updateMatrix();
-        crownIM.setMatrixAt(idx, dummy.matrix);
-        color.setHex(greens[idx % greens.length]).convertSRGBToLinear();
-        crownIM.setColorAt(idx, color);
-      });
-      crownIM.instanceMatrix.needsUpdate = true;
-      if (crownIM.instanceColor) crownIM.instanceColor.needsUpdate = true;
-      crownIM.castShadow = true;
-      worldGroup.add(crownIM);
+    function tryAddRealistic(x, z, roadPad) {
+      if (realisticPositions.length >= REALISTIC_TARGET_COUNT) return false;
+      if (!isClearForRealistic(x, z, roadPad)) return false;
+      const gy = getGroundY(x, z);
+      const entry = {
+        x,
+        y: gy - 0.25,
+        z,
+        yaw: Math.random() * Math.PI * 2,
+        scale: 0.78 + Math.random() * 0.50,
+        leanX: (Math.random() - 0.5) * 0.05,
+        leanZ: (Math.random() - 0.5) * 0.05
+      };
+      realisticPositions.push(entry);
+      const sharedIdx = sharedPositions.length;
+      sharedPositions.push(entry);
+      addToSharedGrid(x, z, sharedIdx);
+      return true;
     }
 
-    if (ashokaTrees.length > 0) {
-      const coneIM = new THREE.InstancedMesh(coneCrownGeo, crownMat, ashokaTrees.length);
-      ashokaTrees.forEach((p, idx) => {
-        const ty = getTerrainHeight(p.x, p.z);
-        dummy.position.set(p.x, ty + 5.4 * p.scale, p.z);
-        dummy.rotation.set(0, idx * 0.9, 0);
-        dummy.scale.set(p.scale, p.scale * 1.08, p.scale);
-        dummy.updateMatrix();
-        coneIM.setMatrixAt(idx, dummy.matrix);
-        color.setHex(greens[(idx + 2) % greens.length]).convertSRGBToLinear();
-        coneIM.setColorAt(idx, color);
-      });
-      coneIM.instanceMatrix.needsUpdate = true;
-      if (coneIM.instanceColor) coneIM.instanceColor.needsUpdate = true;
-      coneIM.castShadow = true;
-      worldGroup.add(coneIM);
+    // 1. Mix ~200 realistic green trees right around existing Sakura groves ("uske aas paas")
+    const sakuraSnapshot = sakuraState.trees;
+    let nearGuard = 0;
+    while (realisticPositions.length < 200 && sakuraSnapshot.length > 0 && nearGuard < 3500) {
+      nearGuard++;
+      const sTree = sakuraSnapshot[Math.floor(Math.random() * sakuraSnapshot.length)];
+      const ang = Math.random() * Math.PI * 2;
+      const dist = 9.0 + Math.random() * 16.0;
+      tryAddRealistic(sTree.x + Math.cos(ang) * dist, sTree.z + Math.sin(ang) * dist, 3.6);
     }
+
+    // 2. Fill remaining empty areas uniformly across the entire hilly island up to EXACTLY 500 trees ("jaha khali jagah ho")
+    let openGuard = 0;
+    while (realisticPositions.length < REALISTIC_TARGET_COUNT && openGuard < 14000) {
+      openGuard++;
+      const ang = Math.random() * Math.PI * 2;
+      const coastR = getIslandCoastRadius(ang) - 85;
+      const rad = Math.sqrt(Math.random()) * Math.min(PLAY_LIMIT - 35, coastR);
+      tryAddRealistic(Math.cos(ang) * rad, Math.sin(ang) * rad, 3.8);
+    }
+
+    // Clear previous realistic LOD meshes (keep loaded GLB geometry/material cached)
+    ["lodTrunkIM", "lodCrownIM", "lodCrownTopIM"].forEach((k) => {
+      if (realisticState[k]) {
+        realisticState.group.remove(realisticState[k]);
+        realisticState[k].geometry.dispose();
+        realisticState[k].material.dispose();
+        realisticState[k] = null;
+      }
+    });
+
+    realisticState.trees = realisticPositions;
+    const total = realisticPositions.length;
+
+    const lodTrunkGeo = new THREE.CylinderGeometry(0.32, 0.56, 6.6, 6);
+    const lodTrunkMat = new THREE.MeshLambertMaterial({ color: lc(0x523b2c) });
+    const lodCrownGeo = new THREE.DodecahedronGeometry(3.8, 1);
+    const lodCrownMat = new THREE.MeshLambertMaterial({ color: lc(0xffffff) });
+    const greenPalette = [0x2e6f30, 0x3b8036, 0x265c27, 0x478c3d, 0x337531];
+    const tmpCol = new THREE.Color();
+
+    const lodTrunkIM = new THREE.InstancedMesh(lodTrunkGeo, lodTrunkMat, total);
+    lodTrunkIM.frustumCulled = false;
+    lodTrunkIM.castShadow = false;
+    lodTrunkIM.receiveShadow = true;
+
+    const lodCrownIM = new THREE.InstancedMesh(lodCrownGeo, lodCrownMat, total);
+    lodCrownIM.frustumCulled = false;
+    lodCrownIM.castShadow = false;
+    lodCrownIM.receiveShadow = false;
+
+    const lodCrownTopIM = new THREE.InstancedMesh(lodCrownGeo, lodCrownMat.clone(), total);
+    lodCrownTopIM.frustumCulled = false;
+    lodCrownTopIM.castShadow = false;
+    lodCrownTopIM.receiveShadow = false;
+
+    for (let i = 0; i < total; i++) {
+      tmpCol.setHex(greenPalette[i % greenPalette.length]).convertSRGBToLinear();
+      lodCrownIM.setColorAt(i, tmpCol);
+      tmpCol.setHex(greenPalette[(i + 2) % greenPalette.length]).convertSRGBToLinear();
+      lodCrownTopIM.setColorAt(i, tmpCol);
+    }
+    if (lodCrownIM.instanceColor) lodCrownIM.instanceColor.needsUpdate = true;
+    if (lodCrownTopIM.instanceColor) lodCrownTopIM.instanceColor.needsUpdate = true;
+
+    realisticState.lodTrunkIM = lodTrunkIM;
+    realisticState.lodCrownIM = lodCrownIM;
+    realisticState.lodCrownTopIM = lodCrownTopIM;
+    realisticState.group.add(lodTrunkIM, lodCrownIM, lodCrownTopIM);
+
+    realisticState.lastFocusX = Infinity;
+    updateRealisticTreeLOD(player.x, player.z, airState.mode === "plane");
+    loadRealisticTreeGlb();
   }
 
   // =========================================================================
@@ -2575,7 +3148,7 @@ function initGame() {
     next.play();
 
     if (prev && prev !== next) {
-      const fadeDur = isOneShot ? 0.1 : 0.18;
+      const fadeDur = isOneShot ? 0.08 : 0.16;
       prev.crossFadeTo(next, fadeDur, false);
     }
 
@@ -2583,8 +3156,14 @@ function initGame() {
     return true;
   }
 
-  function loadFemaleLocomotionPack(dstRest) {
-    if (!THREE.FBXLoader || !player.mixer || !dstRest) return;
+  function loadFemaleLocomotionPack(dstRest, attempt = 0) {
+    if (!player.mixer || !dstRest) return;
+    if (!THREE.FBXLoader) {
+      if (attempt < 6) {
+        setTimeout(() => loadFemaleLocomotionPack(dstRest, attempt + 1), 650);
+      }
+      return;
+    }
     const fbxLoader = new THREE.FBXLoader();
 
     const clipFiles = [
@@ -2601,31 +3180,38 @@ function initGame() {
     ];
 
     let loadedCount = 0;
+    let finishedCount = 0;
     clipFiles.forEach(({ key, file }) => {
       fbxLoader.load(
         file,
         (fbx) => {
+          finishedCount++;
           const rawClip = fbx.animations && fbx.animations[0];
-          if (!rawClip) return;
-          const retargeted = retargetFbxClipToGlb(key, fbx, rawClip, dstRest);
-          if (!retargeted) return;
-          const action = player.mixer.clipAction(retargeted);
-          action.enabled = true;
-          player.actions[key] = action;
-          loadedCount++;
-          if (key === "idle" && !player.activeActionName) {
-            player.hasLocomotion = true;
-            playLocomotionAction("idle", 1.0, true);
-          } else if (loadedCount >= 3 && !player.hasLocomotion) {
-            player.hasLocomotion = true;
+          if (rawClip) {
+            const retargeted = retargetFbxClipToGlb(key, fbx, rawClip, dstRest);
+            if (retargeted) {
+              const action = player.mixer.clipAction(retargeted);
+              action.enabled = true;
+              player.actions[key] = action;
+              loadedCount++;
+              if (key === "idle" && !player.activeActionName) {
+                player.hasLocomotion = true;
+                playLocomotionAction("idle", 1.0, true);
+              } else if (loadedCount >= 2 && !player.hasLocomotion) {
+                player.hasLocomotion = true;
+              }
+            }
           }
-          if (loadedCount === clipFiles.length) {
-            showToast("Locomotion animations ready!", 1600);
+          if (finishedCount === clipFiles.length && loadedCount > 0) {
+            showToast(`Mixamo animations ready (${loadedCount}/${clipFiles.length})!`, 2000);
           }
         },
         undefined,
         () => {
-          // Skip failed clip silently; procedural fallback remains active if needed
+          finishedCount++;
+          if (finishedCount === clipFiles.length && loadedCount > 0) {
+            showToast(`Mixamo animations ready (${loadedCount}/${clipFiles.length})`, 2000);
+          }
         }
       );
     });
@@ -4344,6 +4930,11 @@ function initGame() {
       const mag = Math.hypot(moveForward, moveRight);
       const speed = isRunning ? 12.2 : 6.1;
 
+      const isStrafeInput = Math.abs(moveRight) > 0.52 && Math.abs(moveForward) < 0.52;
+      const turningLeftKey = !!keys["KeyQ"];
+      const turningRightKey = !!keys["KeyF"];
+      player.turnAnimTimer = Math.max(0, (player.turnAnimTimer || 0) - dt);
+
       if (mag > 0.06) {
         const nf = moveForward / Math.max(1, mag);
         const nr = moveRight / Math.max(1, mag);
@@ -4357,11 +4948,27 @@ function initGame() {
         const wLen = Math.hypot(wishX, wishZ) || 1;
         player.vx = (wishX / wLen) * speed * Math.min(1, mag);
         player.vz = (wishZ / wLen) * speed * Math.min(1, mag);
-        const targetYaw = Math.atan2(player.vx, player.vz);
-        player.yaw = lerpAngle(player.yaw, targetYaw, clamp(dt * 12, 0, 1));
+
+        // Face forward along camera when strafing so Mixamo left/right strafe sidesteps cleanly!
+        const targetYaw = isStrafeInput ? camYaw : Math.atan2(player.vx, player.vz);
+        const yawErr = Math.atan2(Math.sin(targetYaw - player.yaw), Math.cos(targetYaw - player.yaw));
+        if (!isStrafeInput && Math.abs(yawErr) > 0.95 && Math.hypot(player.vx, player.vz) > 0.5) {
+          player.turnAnimName = yawErr > 0 ? "left_turn" : "right_turn";
+          player.turnAnimTimer = 0.28;
+        }
+        player.yaw = lerpAngle(player.yaw, targetYaw, clamp(dt * (isStrafeInput ? 14 : 12), 0, 1));
       } else {
         player.vx *= Math.pow(0.001, dt);
         player.vz *= Math.pow(0.001, dt);
+        if (turningLeftKey && !turningRightKey) {
+          player.yaw += 2.2 * dt;
+          player.turnAnimName = "left_turn";
+          player.turnAnimTimer = 0.14;
+        } else if (turningRightKey && !turningLeftKey) {
+          player.yaw -= 2.2 * dt;
+          player.turnAnimName = "right_turn";
+          player.turnAnimTimer = 0.14;
+        }
       }
 
       let justJumped = false;
@@ -4433,18 +5040,21 @@ function initGame() {
         if (!player.onGround && player.actions.jump) {
           playLocomotionAction("jump", 1.05, justJumped);
         } else if (moveSpd > 0.35) {
-          const pureStrafe = Math.abs(moveRight) > 0.72 && Math.abs(moveForward) < 0.38;
-          if (pureStrafe) {
+          if (isStrafeInput) {
             const clip = isRunning
               ? (moveRight > 0 ? "right_strafe" : "left_strafe")
               : (moveRight > 0 ? "right_strafe_walk" : "left_strafe_walk");
             const fallbackClip = isRunning ? "run" : "walk";
-            playLocomotionAction(player.actions[clip] ? clip : fallbackClip, 1.0, false);
+            playLocomotionAction(player.actions[clip] ? clip : fallbackClip, clamp(moveSpd / (isRunning ? 10.5 : 5.4), 0.8, 1.25), false);
+          } else if (player.turnAnimTimer > 0 && player.turnAnimName && player.actions[player.turnAnimName]) {
+            playLocomotionAction(player.turnAnimName, 1.35, false);
           } else if (isRunning && player.actions.run) {
             playLocomotionAction("run", clamp(moveSpd / 11.2, 0.8, 1.25), false);
           } else if (player.actions.walk) {
             playLocomotionAction("walk", clamp(moveSpd / 5.4, 0.75, 1.25), false);
           }
+        } else if (player.turnAnimTimer > 0 && player.turnAnimName && player.actions[player.turnAnimName]) {
+          playLocomotionAction(player.turnAnimName, 1.15, false);
         } else if (player.actions.idle) {
           playLocomotionAction("idle", 1.0, false);
         }
@@ -4586,6 +5196,10 @@ function initGame() {
     camera.position.y = lerp(camera.position.y, desiredY, smooth);
     camera.position.z = lerp(camera.position.z, desiredZ, smooth);
     camera.lookAt(anchorX, lookY, anchorZ);
+
+    // Update live near-GLB / distant LOD across all 1000 Sakura + 500 Realistic trees
+    updateSakuraLOD(targetX, targetZ, airState.mode === "plane");
+    updateRealisticTreeLOD(targetX, targetZ, airState.mode === "plane");
 
     // Update top compass bar & floating 3D landmark name plates while airborne
     if (airState.mode !== "ground") {
