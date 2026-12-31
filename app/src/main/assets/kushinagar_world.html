@@ -785,6 +785,12 @@ function initGame() {
   const SPAWN_PLAYER_Z = 166;
   const SPAWN_CAR_Z = 168;
   const TEMPLE_CLEAR_RECT = { minX: -168, maxX: 168, minZ: -198, maxZ: 138 };
+  // Custom 7-house village terrace (flat & clear right near spawn, SW of Ekana ramp)
+  const VILLAGE_POS = { x: -85, z: 248 };
+  const VILLAGE_Y = 2.0;
+  const VILLAGE_HALF_W = 76;
+  const VILLAGE_HALF_D = 60;
+  const VILLAGE_SLOPE = 22;
 
   const ERANGEL_PEAKS = [
     { x: 1160, z: -1020, h: 94, r: 340 }, // NE Stalber-style mountain
@@ -835,6 +841,17 @@ function initGame() {
       const u = (d - PLATEAU_TOP_R) / (PLATEAU_OUTER_R - PLATEAU_TOP_R);
       const s = 1 - (u * u * (3 - 2 * u));
       h = lerp(h, PLATEAU_HEIGHT, s);
+    }
+
+    // 2b. Flat terrace for the 3 custom GLB houses (simple, small, tudor) so none float or sink
+    const vOutX = Math.max(0, Math.abs(x - VILLAGE_POS.x) - VILLAGE_HALF_W);
+    const vOutZ = Math.max(0, Math.abs(z - VILLAGE_POS.z) - VILLAGE_HALF_D);
+    const vDist = Math.hypot(vOutX, vOutZ);
+    if (vDist <= 0) return VILLAGE_Y;
+    if (vDist < VILLAGE_SLOPE) {
+      const vu = vDist / VILLAGE_SLOPE;
+      const vs = 1 - (vu * vu * (3 - 2 * vu));
+      h = lerp(h, VILLAGE_Y, vs);
     }
 
     // 3. Organic island coastline drop into deep teal ocean (ocean y = -22.0m so dry dirt valleys stay dry)
@@ -1521,6 +1538,220 @@ function initGame() {
   buildEkanaStadiumLandmark();
 
   // =========================================================================
+  // 4b. CUSTOM 7-HOUSE VILLAGE (all 7 GLB houses arranged as one cohesive village)
+  // =========================================================================
+  const customHouseColliders = [];
+  const customHouseMinimapRects = [];
+
+  function buildCustomHouseVillage() {
+    const group = new THREE.Group();
+    scene.add(group);
+
+    // Subtle paved village streets linking all 7 houses (East lane + West lane + wide cross-street)
+    const plazaMat = new THREE.MeshLambertMaterial({
+      color: lc(0xa39782),
+      polygonOffset: true,
+      polygonOffsetFactor: -2,
+      polygonOffsetUnits: -2
+    });
+    const addLane = (w, d, lx, lz) => {
+      const geo = new THREE.PlaneGeometry(w, d);
+      geo.rotateX(-Math.PI / 2);
+      const m = new THREE.Mesh(geo, plazaMat);
+      m.position.set(VILLAGE_POS.x + lx, VILLAGE_Y + 0.045, VILLAGE_POS.z + lz);
+      m.receiveShadow = true;
+      m.renderOrder = 2;
+      group.add(m);
+    };
+    addLane(14, 96, 23.5, 0);   // East street between Tudor Houses and Simple/Small
+    addLane(16, 94, -10, 0);    // Main central village avenue between Simple/Small and new houses
+    addLane(118, 18, -14, 0);   // Wide horizontal cross-street between North & South house rows
+
+    const refreshColliders = () => {
+      colliders = templeColliders
+        .concat(customHouseColliders)
+        .concat(colliders.filter((c) => !c.isTemple && !c.isCustomHouse));
+    };
+
+    if (!THREE.GLTFLoader) return;
+    const loader = new THREE.GLTFLoader();
+
+    const houseSpecs = [
+      // --- East block: Tudor street + twin/cottage houses ---
+      {
+        name: "Tudor Houses",
+        file: "./tudor_houses.glb",
+        scale: 1.55, // ~37.9m x 12.4m x 89.3m (two rows with ~13.3m drivable central street)
+        tx: VILLAGE_POS.x + 50,
+        tz: VILLAGE_POS.z,
+        splitMode: "tudor_alley"
+      },
+      {
+        name: "Simple Low-Poly House",
+        file: "./simple_low-poly_house.glb",
+        scale: 1.95, // ~16.4m x 11.5m x 46.1m (twin houses matching Tudor height)
+        tx: VILLAGE_POS.x + 8,
+        tz: VILLAGE_POS.z - 20,
+        splitMode: "simple_twin"
+      },
+      {
+        name: "Small Low-Poly House",
+        file: "./small_low_poly_house.glb",
+        scale: 1.90, // ~17.9m x 11.2m x 21.2m (cozy cottage matching neighborhood height)
+        tx: VILLAGE_POS.x + 8,
+        tz: VILLAGE_POS.z + 28,
+        splitMode: "single"
+      },
+      // --- West neighborhood: 4 new village houses right across the central avenue ---
+      {
+        name: "Low-Poly House",
+        file: "./low_poly_house.glb",
+        targetHeight: 12.2, // ~11.2m x 12.2m x 16.3m (normalized from cm export)
+        tx: VILLAGE_POS.x - 25,
+        tz: VILLAGE_POS.z - 28,
+        splitMode: "single"
+      },
+      {
+        name: "Low-Poly House Alt",
+        file: "./low_poly_house_alt.glb", // renamed copy of "low_poly_house (1).glb"
+        targetHeight: 11.4, // ~11.8m x 11.4m x 19.9m (normalized from cm export)
+        tx: VILLAGE_POS.x - 51,
+        tz: VILLAGE_POS.z - 28,
+        splitMode: "single"
+      },
+      {
+        name: "Low-Poly House 1",
+        file: "./low_poly_house_1.glb",
+        targetHeight: 11.6, // ~12.2m x 11.6m x 18.0m (scaled up cleanly, Collider_ shell hidden)
+        tx: VILLAGE_POS.x - 25,
+        tz: VILLAGE_POS.z + 28,
+        splitMode: "single"
+      },
+      {
+        name: "Low-Poly Single Texture House",
+        file: "./low_poly_house_single_texture.glb",
+        targetHeight: 12.6, // ~30.0m x 12.6m x 16.9m (wide village manor)
+        tx: VILLAGE_POS.x - 54,
+        tz: VILLAGE_POS.z + 28,
+        splitMode: "single"
+      }
+    ];
+
+    let loaded = 0;
+    houseSpecs.forEach((spec) => {
+      loader.load(
+        spec.file,
+        (gltf) => {
+          const model = gltf.scene;
+          model.position.set(0, 0, 0);
+          model.rotation.set(0, 0, 0);
+          model.scale.setScalar(1);
+
+          // Disable stray imported lights & hide baked Collider_ shells (e.g., low_poly_house_1.glb)
+          model.traverse((obj) => {
+            if (obj.isLight) {
+              obj.visible = false;
+              if (obj.intensity !== undefined) obj.intensity = 0;
+            }
+            if (obj.isMesh) {
+              if (/collider/i.test(obj.name || "")) {
+                obj.visible = false;
+              } else {
+                obj.castShadow = true;
+                obj.receiveShadow = true;
+              }
+            }
+          });
+          model.updateMatrixWorld(true);
+
+          const rawBox = new THREE.Box3();
+          const tmpBox = new THREE.Box3();
+          model.traverse((obj) => {
+            if (obj.isMesh && obj.visible) {
+              tmpBox.setFromObject(obj);
+              rawBox.union(tmpBox);
+            }
+          });
+          if (rawBox.isEmpty()) rawBox.setFromObject(model);
+
+          const rawSize = new THREE.Vector3();
+          rawBox.getSize(rawSize);
+          const scaleFactor = spec.targetHeight
+            ? (spec.targetHeight / Math.max(0.01, rawSize.y))
+            : (spec.scale || 1);
+
+          model.scale.setScalar(scaleFactor);
+          model.updateMatrixWorld(true);
+
+          const box = new THREE.Box3();
+          model.traverse((obj) => {
+            if (obj.isMesh && obj.visible) {
+              tmpBox.setFromObject(obj);
+              box.union(tmpBox);
+            }
+          });
+          if (box.isEmpty()) box.setFromObject(model);
+
+          const center = new THREE.Vector3();
+          const size = new THREE.Vector3();
+          box.getCenter(center);
+          box.getSize(size);
+
+          // Center horizontally on target village slot & sit strictly flush on VILLAGE_Y
+          model.position.x += spec.tx - center.x;
+          model.position.z += spec.tz - center.z;
+          model.position.y += (VILLAGE_Y + 0.03) - box.min.y;
+          model.updateMatrixWorld(true);
+
+          group.add(model);
+
+          const finalBox = new THREE.Box3();
+          model.traverse((obj) => {
+            if (obj.isMesh && obj.visible) {
+              tmpBox.setFromObject(obj);
+              finalBox.union(tmpBox);
+            }
+          });
+          if (finalBox.isEmpty()) finalBox.setFromObject(model);
+
+          const minX = finalBox.min.x, maxX = finalBox.max.x;
+          const minZ = finalBox.min.z, maxZ = finalBox.max.z;
+          const h = Math.max(4, size.y);
+
+          if (spec.splitMode === "tudor_alley") {
+            const w = maxX - minX;
+            const leftCol = { minX, maxX: minX + w * 0.325, minZ, maxZ, height: h, isCustomHouse: true };
+            const rightCol = { minX: minX + w * 0.675, maxX, minZ, maxZ, height: h, isCustomHouse: true };
+            customHouseColliders.push(leftCol, rightCol);
+            customHouseMinimapRects.push(leftCol, rightCol);
+          } else if (spec.splitMode === "simple_twin") {
+            const d = maxZ - minZ;
+            const southCol = { minX, maxX, minZ, maxZ: minZ + d * 0.435, height: h, isCustomHouse: true };
+            const northCol = { minX, maxX, minZ: minZ + d * 0.565, maxZ, height: h, isCustomHouse: true };
+            customHouseColliders.push(southCol, northCol);
+            customHouseMinimapRects.push(southCol, northCol);
+          } else {
+            const c = { minX, maxX, minZ, maxZ, height: h, isCustomHouse: true };
+            customHouseColliders.push(c);
+            customHouseMinimapRects.push(c);
+          }
+
+          refreshColliders();
+          loaded++;
+          if (loaded === houseSpecs.length) {
+            showToast("All 7 village houses ready!", 1800);
+          }
+        },
+        undefined,
+        () => {
+          console.warn("Could not load custom house:", spec.file);
+        }
+      );
+    });
+  }
+  buildCustomHouseVillage();
+
+  // =========================================================================
   // 5. WORLD DATA LAYER (Roads, Buildings, Water, Greens, Trees, Colliders)
   // =========================================================================
   let worldGroup = new THREE.Group();
@@ -1656,7 +1887,7 @@ function initGame() {
 
   function buildWorld(data) {
     clearWorldGroup();
-    colliders = templeColliders.slice();
+    colliders = templeColliders.concat(customHouseColliders);
     mapData = data;
 
     // 0 & 1. Keep the single unified green grass ground uninterrupted (no overlapping flat landuse/forest sheets that hide grass or flicker).
@@ -1778,7 +2009,10 @@ function initGame() {
     });
 
     const acceptedBuildings = [];
-    namedLandmarks = [{ name: "Ekana Stadium", x: TEMPLE_POS.x, z: TEMPLE_POS.z, isTemple: true }];
+    namedLandmarks = [
+      { name: "Ekana Stadium", x: TEMPLE_POS.x, z: TEMPLE_POS.z, isTemple: true },
+      { name: "Village Houses", x: VILLAGE_POS.x, z: VILLAGE_POS.z, isTemple: false }
+    ];
 
     data.buildings.forEach((b, idx) => {
       if (b.points.length < 3) return;
@@ -2173,6 +2407,8 @@ function initGame() {
       // Keep 4x Ekana Stadium plateau & paved South ramp clear
       if (Math.hypot(x - TEMPLE_POS.x, z - TEMPLE_POS.z) < PLATEAU_TOP_R + 4) return false;
       if (Math.abs(x - TEMPLE_POS.x) < RAMP_HALF_W + 6 && z >= RAMP_Z_END - 8 && z <= RAMP_Z_START + 10) return false;
+      // Keep custom 3-house village terrace clear so trees never clip inside houses
+      if (Math.abs(x - VILLAGE_POS.x) < VILLAGE_HALF_W + 6 && Math.abs(z - VILLAGE_POS.z) < VILLAGE_HALF_D + 6) return false;
       // Avoid GeoJSON water polygons
       if (getWaterSurfaceY(x, z) > gy + 0.08) return false;
       // Buildings clearance
@@ -4580,6 +4816,17 @@ function initGame() {
       const [bx2, by2] = toMM(b.maxX, b.maxZ);
       ctx.fillStyle = b.isSacred ? "rgba(245, 197, 66, 0.9)" : "rgba(218, 187, 146, 0.72)";
       ctx.fillRect(bx1, by1, Math.max(2.0, bx2 - bx1), Math.max(2.0, by2 - by1));
+    }
+
+    // Custom 3-house village footprints on minimap
+    for (let i = 0; i < customHouseMinimapRects.length; i++) {
+      const ch = customHouseMinimapRects[i];
+      if (Math.abs(ch.minX - refX) > minimapRange + 80 && Math.abs(ch.maxX - refX) > minimapRange + 80) continue;
+      if (Math.abs(ch.minZ - refZ) > minimapRange + 80 && Math.abs(ch.maxZ - refZ) > minimapRange + 80) continue;
+      const [bx1, by1] = toMM(ch.minX, ch.minZ);
+      const [bx2, by2] = toMM(ch.maxX, ch.maxZ);
+      ctx.fillStyle = "rgba(255, 224, 150, 0.92)";
+      ctx.fillRect(bx1, by1, Math.max(2.5, bx2 - bx1), Math.max(2.5, by2 - by1));
     }
 
     // Golden Temple landmark marker
