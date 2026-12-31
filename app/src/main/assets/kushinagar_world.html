@@ -3228,25 +3228,42 @@ function initGame() {
   function playLocomotionAction(name, timeScale, forceRestart) {
     if (!player.mixer || !player.actions || !player.actions[name]) return false;
     const next = player.actions[name];
-    if (timeScale !== undefined) next.timeScale = timeScale;
+    const ts = timeScale !== undefined ? timeScale : 1;
 
-    if (player.activeActionName === name && !forceRestart) {
+    const isOneShot = (name === "jump");
+
+    if (player.activeActionName === name && !forceRestart && (isOneShot || next.isRunning())) {
+      next.setEffectiveTimeScale(ts);
       return true;
     }
 
-    const prevName = player.activeActionName;
-    const prev = prevName ? player.actions[prevName] : null;
-    const isOneShot = (name === "jump");
+    const hasPrev = !!(player.activeActionName && player.actions[player.activeActionName]);
+    const fadeDur = !hasPrev ? 0 : (isOneShot ? 0.08 : (name === "idle" ? 0.15 : 0.12));
 
     next.reset();
     next.setLoop(isOneShot ? THREE.LoopOnce : THREE.LoopRepeat, isOneShot ? 1 : Infinity);
     next.clampWhenFinished = isOneShot;
     next.enabled = true;
+    next.setEffectiveTimeScale(ts);
+    next.setEffectiveWeight(1);
+    if (fadeDur > 0) {
+      next.fadeIn(fadeDur);
+    }
     next.play();
 
-    if (prev && prev !== next) {
-      const fadeDur = isOneShot ? 0.08 : 0.16;
-      prev.crossFadeTo(next, fadeDur, false);
+    // Fade out every other active or clamped action cleanly so rapid transitions never fight each other
+    const keysList = Object.keys(player.actions);
+    for (let i = 0; i < keysList.length; i++) {
+      const k = keysList[i];
+      if (k === name) continue;
+      const other = player.actions[k];
+      if (other && other !== next && (other.isRunning() || (other.enabled && other.getEffectiveWeight() > 0.001))) {
+        if (fadeDur > 0) {
+          other.fadeOut(fadeDur);
+        } else {
+          other.stop();
+        }
+      }
     }
 
     player.activeActionName = name;
