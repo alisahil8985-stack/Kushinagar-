@@ -3549,7 +3549,7 @@ function initGame() {
     const clipFiles = [
       { key: "idle", file: "./animations/idle.fbx" },
       { key: "walk", file: "./animations/walking.fbx" },
-      { key: "run", file: "./animations/running.fbx" },
+      { key: "run", file: "./animations/fast_run.fbx" },
       { key: "jump", file: "./animations/jump.fbx" },
       { key: "left_strafe", file: "./animations/left_strafe.fbx" },
       { key: "right_strafe", file: "./animations/right_strafe.fbx" },
@@ -4355,9 +4355,21 @@ function initGame() {
     joyY: 0,
     joyPointerId: null,
     run: false,
+    autoRun: false,
     jumpPressed: false,
     jumpHeld: false
   };
+
+  function setAutoRun(enabled) {
+    const on = !!enabled && !player.inCar && airState.mode === "ground";
+    touchState.autoRun = on;
+    if (!player.inCar && airState.mode === "ground") {
+      const rBtnEl = document.getElementById("btn-run");
+      const rLabelEl = document.getElementById("btn-run-label");
+      if (rBtnEl) rBtnEl.classList.toggle("active", on);
+      if (rLabelEl) rLabelEl.textContent = on ? "STOP" : "RUN";
+    }
+  }
 
   let isPlaying = false;
   let cameraMode = 0; // 0 = Close Eye-Level (default photo framing), 1 = Wide, 2 = Overhead Map
@@ -4429,11 +4441,13 @@ function initGame() {
     const joy = document.getElementById("joystick-zone");
 
     if (airState.mode === "plane") {
+      touchState.autoRun = false;
       jLabel.textContent = "EJECT";
       if (jIcon) jIcon.innerHTML = EJECT_DIVER_SVG;
       jBtn.classList.add("sky-cta", "eject-pos");
       cBtn.classList.add("hidden-in-air");
       rBtn.classList.add("hidden-in-air");
+      rBtn.classList.remove("active");
       joy.classList.add("hidden-in-air");
       centerPill.classList.add("hidden-in-air");
       speedo.classList.remove("visible");
@@ -4460,11 +4474,13 @@ function initGame() {
       speedo.classList.remove("visible");
       altPill.classList.add("visible");
     } else if (player.inCar) {
+      touchState.autoRun = false;
       jLabel.textContent = "BRAKE";
       if (jIcon) jIcon.innerHTML = JUMP_ARROW_SVG;
       jBtn.classList.remove("sky-cta", "eject-pos");
       cBtn.classList.remove("hidden-in-air");
       rBtn.classList.remove("hidden-in-air");
+      rBtn.classList.remove("active");
       joy.classList.remove("hidden-in-air");
       centerPill.classList.remove("hidden-in-air");
       cLabel.textContent = "EXIT";
@@ -4480,7 +4496,8 @@ function initGame() {
       joy.classList.remove("hidden-in-air");
       centerPill.classList.remove("hidden-in-air");
       cLabel.textContent = "CAR";
-      rLabel.textContent = "RUN";
+      rLabel.textContent = touchState.autoRun ? "STOP" : "RUN";
+      rBtn.classList.toggle("active", touchState.autoRun);
       speedo.classList.remove("visible");
       altPill.classList.remove("visible");
     }
@@ -4493,6 +4510,8 @@ function initGame() {
     airState.chuteGroup.visible = false;
     airState.mapFrameGroup.visible = false;
     airState.chuteScale = 0;
+    touchState.autoRun = false;
+    touchState.run = false;
     minimapRange = airState.savedMinimapRange || 200;
     document.getElementById("minimap-zoom-tag").textContent = `${minimapRange}m`;
     camera.fov = 60;
@@ -4602,6 +4621,7 @@ function initGame() {
   }
   joyZone.addEventListener("pointerdown", (e) => {
     e.preventDefault(); e.stopPropagation();
+    if (touchState.autoRun) setAutoRun(false); // Tapping joystick stops auto-run immediately
     touchState.joyPointerId = e.pointerId;
     joyZone.setPointerCapture(e.pointerId);
     updateJoy(e.clientX, e.clientY);
@@ -4638,13 +4658,20 @@ function initGame() {
   const btnRun = document.getElementById("btn-run");
   btnRun.addEventListener("pointerdown", (e) => {
     e.preventDefault(); e.stopPropagation();
-    touchState.run = true;
-    btnRun.classList.add("active");
+    if (player.inCar) {
+      touchState.run = true;
+      btnRun.classList.add("active");
+    } else if (airState.mode === "ground") {
+      // Tap once to auto-run forward, tap again to stop
+      setAutoRun(!touchState.autoRun);
+    }
   });
   ["pointerup", "pointercancel", "pointerleave"].forEach((ev) => {
     btnRun.addEventListener(ev, () => {
-      touchState.run = false;
-      btnRun.classList.remove("active");
+      if (player.inCar) {
+        touchState.run = false;
+        btnRun.classList.remove("active");
+      }
     });
   });
 
@@ -4978,10 +5005,17 @@ function initGame() {
     let moveRight = (keys["KeyD"] || keys["ArrowRight"] ? 1 : 0) - (keys["KeyA"] || keys["ArrowLeft"] ? 1 : 0);
     if (Math.abs(touchState.joyY) > 0.08) moveForward = clamp(-touchState.joyY, -1, 1);
     if (Math.abs(touchState.joyX) > 0.08) moveRight = clamp(touchState.joyX, -1, 1);
+    if (touchState.autoRun && !player.inCar && airState.mode === "ground") {
+      if (keys["KeyS"] || keys["ArrowDown"]) {
+        setAutoRun(false);
+      } else if (moveForward === 0 && moveRight === 0) {
+        moveForward = 1;
+      }
+    }
 
     const jumpJustPressed = touchState.jumpPressed;
     touchState.jumpPressed = false;
-    const isRunning = !!(keys["ShiftLeft"] || keys["ShiftRight"] || touchState.run);
+    const isRunning = !!(keys["ShiftLeft"] || keys["ShiftRight"] || touchState.run || (touchState.autoRun && !player.inCar && airState.mode === "ground"));
     const handbrake = !!(keys["Space"] || touchState.jumpHeld);
 
     // Advance airplane flight corridor whenever active (even after player jumps!)
