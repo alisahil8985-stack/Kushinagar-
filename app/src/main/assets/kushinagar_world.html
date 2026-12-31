@@ -774,11 +774,17 @@ function initGame() {
   const METERS_PER_DEG_LAT = 111132.92;
   const METERS_PER_DEG_LNG = 111412.84 * Math.cos((CENTER_LAT * Math.PI) / 180);
 
+  const STRUCTURE_SCALE = 4;     // 4x length, width, and height for all houses & Ekana Stadium
   const TEMPLE_POS = { x: 0, z: -30 }; // Centerpiece landmark (Ekana Stadium)
-  const PLATEAU_HEIGHT = 2.15; // ~7 feet raised mini-hill plateau
-  const PLATEAU_TOP_R = 52;    // ~104m flat diameter around Ekana Stadium
-  const PLATEAU_OUTER_R = 76;  // 24m gentle smooth slope ("dalan") all around
-  const TEMPLE_CLEAR_RECT = { minX: -54, maxX: 54, minZ: -84, maxZ: 26 };
+  const PLATEAU_HEIGHT = 2.15;   // ~7 feet raised mini-hill plateau
+  const PLATEAU_TOP_R = 162;     // ~324m flat top surrounding 296m (4x) Ekana Stadium
+  const PLATEAU_OUTER_R = 196;   // 34m gentle smooth slope ("dalan") all around
+  const RAMP_HALF_W = 9.0;       // Spacious South driveway ramp width
+  const RAMP_Z_START = 170;      // Flat ground at base of South slope
+  const RAMP_Z_END = 118;        // Top plateau right at 4x stadium south edge
+  const SPAWN_PLAYER_Z = 166;
+  const SPAWN_CAR_Z = 168;
+  const TEMPLE_CLEAR_RECT = { minX: -168, maxX: 168, minZ: -198, maxZ: 138 };
 
   const ERANGEL_PEAKS = [
     { x: 1160, z: -1020, h: 94, r: 340 }, // NE Stalber-style mountain
@@ -1202,7 +1208,7 @@ function initGame() {
       if (hillY > y) y = hillY;
     }
     // Keep feet/wheels above Ekana Stadium paved South ramp (+0.085m)
-    if (Math.abs(x - TEMPLE_POS.x) <= 7.0 && z >= 8 && z <= 54) {
+    if (Math.abs(x - TEMPLE_POS.x) <= RAMP_HALF_W && z >= RAMP_Z_END && z <= RAMP_Z_START) {
       const rampY = getTerrainHeight(TEMPLE_POS.x, z) + 0.085;
       if (rampY > y) y = rampY;
     }
@@ -1361,11 +1367,11 @@ function initGame() {
     hillMesh.renderOrder = 1;
     scene.add(hillMesh);
 
-    // 2. Wide paved South driveway ramp ("dalan") for walking & driving straight up to Ekana Stadium
-    const rampHalfW = 7.0;
-    const rampZStart = 54; // flat ground outside hill
-    const rampZEnd = 8;    // top plateau right at stadium south promenade
-    const rampSteps = 30;
+    // 2. Wide paved South driveway ramp ("dalan") for walking & driving straight up to 4x Ekana Stadium
+    const rampHalfW = RAMP_HALF_W;
+    const rampZStart = RAMP_Z_START; // flat ground outside hill
+    const rampZEnd = RAMP_Z_END;     // top plateau right at stadium south promenade
+    const rampSteps = 36;
     const rPos = [], rIdx = [], cPos = [], cIdx = [];
     for (let i = 0; i <= rampSteps; i++) {
       const wz = lerp(rampZStart, rampZEnd, i / rampSteps);
@@ -1453,15 +1459,15 @@ function initGame() {
           maxX: TEMPLE_POS.x + b.maxX,
           minZ: TEMPLE_POS.z + b.minZ,
           maxZ: TEMPLE_POS.z + b.maxZ,
-          height: 18,
+          height: 18 * STRUCTURE_SCALE,
           isTemple: true
         });
       });
       colliders = templeColliders.slice().concat(colliders.filter((c) => !c.isTemple));
     };
 
-    // Initial placeholder footprint until GLB finishes loading
-    addStadiumColliders(37, 37);
+    // Initial placeholder footprint until GLB finishes loading (4x stadium: ~296m diameter)
+    addStadiumColliders(37 * STRUCTURE_SCALE, 37 * STRUCTURE_SCALE);
 
     if (THREE.GLTFLoader) {
       const loader = new THREE.GLTFLoader();
@@ -1478,7 +1484,7 @@ function initGame() {
           const rawSize = new THREE.Vector3();
           rawBox.getSize(rawSize);
           const maxHoriz = Math.max(rawSize.x, rawSize.z) || 1;
-          const targetSpan = 74;
+          const targetSpan = 74 * STRUCTURE_SCALE;
           const scaleFactor = targetSpan / maxHoriz;
           model.scale.setScalar(scaleFactor);
           model.updateMatrixWorld(true);
@@ -1776,42 +1782,54 @@ function initGame() {
 
     data.buildings.forEach((b, idx) => {
       if (b.points.length < 3) return;
-      let minX = Infinity, maxX = -Infinity, minZ = Infinity, maxZ = -Infinity;
       let sumX = 0, sumZ = 0;
       for (const p of b.points) {
+        sumX += p.x; sumZ += p.z;
+      }
+      const cx = sumX / b.points.length;
+      const cz = sumZ / b.points.length;
+
+      // Scale every house/building footprint 4x (length & width) around its own real-world center
+      const scaledPoints = b.points.map((p) => ({
+        x: cx + (p.x - cx) * STRUCTURE_SCALE,
+        z: cz + (p.z - cz) * STRUCTURE_SCALE
+      }));
+
+      let minX = Infinity, maxX = -Infinity, minZ = Infinity, maxZ = -Infinity;
+      for (const p of scaledPoints) {
         if (p.x < minX) minX = p.x;
         if (p.x > maxX) maxX = p.x;
         if (p.z < minZ) minZ = p.z;
         if (p.z > maxZ) maxZ = p.z;
-        sumX += p.x; sumZ += p.z;
       }
-      // Keep Golden Temple centerpiece courtyard unobstructed
+      // Keep 4x Ekana Stadium plateau unobstructed
       if (maxX > TEMPLE_CLEAR_RECT.minX && minX < TEMPLE_CLEAR_RECT.maxX &&
           maxZ > TEMPLE_CLEAR_RECT.minZ && minZ < TEMPLE_CLEAR_RECT.maxZ) {
         return;
       }
 
       const isSacred = b.religion === "buddhist" || b.religion === "hindu" || b.amenity === "place_of_worship";
-      const height = b.height || (isSacred ? 8.5 + hashStr(b.id || String(idx)) * 5.0 : 4.0 + hashStr(b.id || String(idx)) * 6.0);
+      const baseHeight = b.height || (isSacred ? 8.5 + hashStr(b.id || String(idx)) * 5.0 : 4.0 + hashStr(b.id || String(idx)) * 6.0);
+      const height = baseHeight * STRUCTURE_SCALE;
       try {
         const shape = new THREE.Shape();
-        shape.moveTo(b.points[0].x, -b.points[0].z);
-        for (let i = 1; i < b.points.length; i++) shape.lineTo(b.points[i].x, -b.points[i].z);
+        shape.moveTo(scaledPoints[0].x, -scaledPoints[0].z);
+        for (let i = 1; i < scaledPoints.length; i++) shape.lineTo(scaledPoints[i].x, -scaledPoints[i].z);
         shape.closePath();
 
         let minBY = Infinity, maxBY = -Infinity;
-        for (let i = 0; i < b.points.length; i++) {
-          const gy = getTerrainHeight(b.points[i].x, b.points[i].z);
+        for (let i = 0; i < scaledPoints.length; i++) {
+          const gy = getTerrainHeight(scaledPoints[i].x, scaledPoints[i].z);
           if (gy < minBY) minBY = gy;
           if (gy > maxBY) maxBY = gy;
         }
-        const skirt = 1.8;
+        const skirt = 2.4;
         const extrudeDepth = height + (maxBY - minBY) + skirt;
 
         const geo = new THREE.ExtrudeGeometry(shape, { depth: extrudeDepth, bevelEnabled: false });
         geo.rotateX(-Math.PI / 2);
 
-        // Scale UV so windows look naturally proportioned
+        // Keep window texture scale proportional in world meters so enlarged buildings show multi-story floors
         const uv = geo.attributes.uv;
         if (uv) {
           for (let k = 0; k < uv.count; k++) {
@@ -1829,13 +1847,13 @@ function initGame() {
         worldGroup.add(mesh);
 
         colliders.push({ minX, maxX, minZ, maxZ, height, isTemple: isSacred });
-        acceptedBuildings.push({ points: b.points, minX, maxX, minZ, maxZ, height, name: b.name || "", isSacred });
+        acceptedBuildings.push({ points: scaledPoints, minX, maxX, minZ, maxZ, height, name: b.name || "", isSacred });
 
         if (b.name) {
           namedLandmarks.push({
             name: b.name,
-            x: sumX / b.points.length,
-            z: sumZ / b.points.length,
+            x: cx,
+            z: cz,
             isTemple: isSacred
           });
         }
@@ -2152,9 +2170,9 @@ function initGame() {
       // Must be dry land well above ocean floor
       const gy = getGroundY(x, z);
       if (gy <= OCEAN_Y + 3.0) return false;
-      // Keep Ekana Stadium plateau & paved South ramp clear
-      if (x > -48 && x < 48 && z > -78 && z < 18) return false;
-      if (x > -12 && x < 12 && z >= 18 && z < 62) return false;
+      // Keep 4x Ekana Stadium plateau & paved South ramp clear
+      if (Math.hypot(x - TEMPLE_POS.x, z - TEMPLE_POS.z) < PLATEAU_TOP_R + 4) return false;
+      if (Math.abs(x - TEMPLE_POS.x) < RAMP_HALF_W + 6 && z >= RAMP_Z_END - 8 && z <= RAMP_Z_START + 10) return false;
       // Avoid GeoJSON water polygons
       if (getWaterSurfaceY(x, z) > gy + 0.08) return false;
       // Buildings clearance
@@ -2831,7 +2849,7 @@ function initGame() {
   // 8. THIRD-PERSON PLAYER CHARACTER & DRIVABLE CAR
   // =========================================================================
   const player = {
-    x: 0, y: getTerrainHeight(0, 52), z: 52,
+    x: 0, y: getTerrainHeight(0, SPAWN_PLAYER_Z), z: SPAWN_PLAYER_Z,
     vx: 0, vy: 0, vz: 0,
     yaw: Math.PI, // Facing North (-Z) straight up the ramp toward Ekana Stadium!
     onGround: true,
@@ -3041,7 +3059,11 @@ function initGame() {
   // 7b. MIXAMO FBX LOCOMOTION PACK RETARGETING -> CYBER GLB SKELETON
   // =========================================================================
   function stripBonePrefix(name) {
-    return (name || "").replace(/^mixamorig\d*:/i, "").replace(/_\d+$/, "");
+    // Three.js r128 FBXLoader strips ':' via sanitizeNodeName ("mixamorig:Hips" -> "mixamorigHips")
+    return (name || "")
+      .replace(/^mixamorig\d*[:_]?/i, "")
+      .replace(/_\d+$/, "")
+      .trim();
   }
 
   const LOCOMOTION_PRIMARY_CHILD = {
@@ -3064,12 +3086,18 @@ function initGame() {
     RightFoot: "RightToeBase"
   };
 
-  function captureRestSkeleton(root) {
+  function captureRestSkeleton(root, allowedBases) {
     root.updateMatrixWorld(true);
     const byBase = {};
     const ordered = [];
+    const isRigNode = (obj) => {
+      if (!obj || !obj.name) return false;
+      if (obj.isBone) return true;
+      if (allowedBases) return allowedBases.has(stripBonePrefix(obj.name));
+      return false;
+    };
     root.traverse((obj) => {
-      if (!obj.isBone || !obj.name) return;
+      if (!isRigNode(obj)) return;
       const base = stripBonePrefix(obj.name);
       if (!base || byBase[base]) return;
       const worldQ = new THREE.Quaternion();
@@ -3078,7 +3106,7 @@ function initGame() {
       obj.getWorldPosition(worldP);
       let depth = 0;
       let cur = obj.parent;
-      while (cur) { if (cur.isBone) depth++; cur = cur.parent; }
+      while (cur) { if (isRigNode(cur)) depth++; cur = cur.parent; }
       const info = {
         bone: obj,
         base,
@@ -3101,10 +3129,12 @@ function initGame() {
   function retargetFbxClipToGlb(clipName, fbxObj, fbxClip, dstRest) {
     if (!fbxClip || !fbxClip.duration || fbxClip.duration <= 0) return null;
 
-    // Reset FBX bones to neutral bind pose before capturing source rest transforms
+    // Reset FBX root to neutral bind pose before capturing source rest transforms
+    // Skinless Mixamo FBX LimbNodes may load as Group/Object3D instead of Bone, so allow matching GLB base names
     fbxObj.position.set(0, 0, 0);
     fbxObj.rotation.set(0, 0, 0);
-    const srcRest = captureRestSkeleton(fbxObj);
+    const dstBases = new Set(dstRest.ordered.map((d) => d.base));
+    const srcRest = captureRestSkeleton(fbxObj, dstBases);
 
     const srcHips = srcRest.byBase["Hips"];
     const dstHips = dstRest.byBase["Hips"];
@@ -3302,7 +3332,12 @@ function initGame() {
           finishedCount++;
           const rawClip = fbx.animations && fbx.animations[0];
           if (rawClip) {
-            const retargeted = retargetFbxClipToGlb(key, fbx, rawClip, dstRest);
+            let retargeted = null;
+            try {
+              retargeted = retargetFbxClipToGlb(key, fbx, rawClip, dstRest);
+            } catch (err) {
+              console.warn("Mixamo retarget failed for " + key, err);
+            }
             if (retargeted) {
               const action = player.mixer.clipAction(retargeted);
               action.enabled = true;
@@ -3314,6 +3349,8 @@ function initGame() {
               } else if (loadedCount >= 2 && !player.hasLocomotion) {
                 player.hasLocomotion = true;
               }
+            } else {
+              console.warn("Mixamo clip skipped for " + key + " (bones/clip mismatch)");
             }
           }
           if (finishedCount === clipFiles.length && loadedCount > 0) {
@@ -3356,35 +3393,47 @@ function initGame() {
     const armTuck = 0.28;
 
     if (moveSpd > 0.35 && onGround) {
-      player.animPhase += dt * (isRunning ? 13.0 : 8.6);
+      player.animPhase += dt * (isRunning ? 14.2 : 8.4);
       const ph = player.animPhase;
-      const amp = isRunning ? 0.85 : 0.48;
-      const legSwingL = Math.sin(ph) * amp;
-      const legSwingR = -legSwingL;
-      const kneeL = Math.max(0, Math.sin(ph + 0.9)) * (isRunning ? 1.15 : 0.65);
-      const kneeR = Math.max(0, Math.sin(ph + Math.PI + 0.9)) * (isRunning ? 1.15 : 0.65);
-      const armSwingL = Math.sin(ph + Math.PI) * (isRunning ? 0.82 : 0.42);
-      const armSwingR = -armSwingL;
-      const elbowL = -0.22 - Math.max(0, -armSwingL) * (isRunning ? 0.95 : 0.4);
-      const elbowR = -0.22 - Math.max(0, -armSwingR) * (isRunning ? 0.95 : 0.4);
+      const runMix = isRunning ? 1 : 0;
+      const hipSwing = isRunning ? 0.78 : 0.44;
+      const legSwingL = Math.sin(ph) * hipSwing - (isRunning ? 0.08 : 0);
+      const legSwingR = Math.sin(ph + Math.PI) * hipSwing - (isRunning ? 0.08 : 0);
+      // Natural knee bend: strong heel kick behind + knee lift coming forward
+      const kneeL = (isRunning ? 0.22 : 0.06) + Math.pow(Math.max(0, Math.sin(ph + 0.85)), 1.25) * (isRunning ? 1.28 : 0.62);
+      const kneeR = (isRunning ? 0.22 : 0.06) + Math.pow(Math.max(0, Math.sin(ph + Math.PI + 0.85)), 1.25) * (isRunning ? 1.28 : 0.62);
+      // Natural ankle push-off & dorsiflexion
+      const footL = -Math.sin(ph + 0.6) * (isRunning ? 0.38 : 0.20) - runMix * 0.06;
+      const footR = -Math.sin(ph + Math.PI + 0.6) * (isRunning ? 0.38 : 0.20) - runMix * 0.06;
+      // Athletic bent-arm pump (never straight stiff arms!)
+      const armSwingL = Math.sin(ph + Math.PI) * (isRunning ? 0.72 : 0.36);
+      const armSwingR = Math.sin(ph) * (isRunning ? 0.72 : 0.36);
+      const elbowBase = isRunning ? -1.32 : -0.34;
+      const elbowL = elbowBase - Math.max(0, -armSwingL) * (isRunning ? 0.38 : 0.28);
+      const elbowR = elbowBase - Math.max(0, -armSwingR) * (isRunning ? 0.38 : 0.28);
+      // Double-frequency vertical bounce & hip/shoulder counter-rotation
+      const bounce = -Math.abs(Math.cos(ph)) * (isRunning ? 0.062 : 0.028) + (isRunning ? 0.026 : 0.012);
+      const twist = Math.sin(ph);
 
       if (b.hips) {
-        b.hips.bone.position.y = b.hips.restLocalPos.y + Math.abs(Math.sin(ph)) * (isRunning ? 0.065 : 0.03);
-        setBoneCharAxes(b.hips, 0, Math.sin(ph) * 0.08, 0);
+        b.hips.bone.position.y = b.hips.restLocalPos.y + bounce;
+        setBoneCharAxes(b.hips, isRunning ? 0.12 : 0.04, twist * (isRunning ? 0.13 : 0.07), twist * (isRunning ? 0.055 : 0.03));
       }
-      setBoneCharAxes(b.spine, isRunning ? 0.2 : 0.07, -Math.sin(ph) * 0.09, 0);
-      setBoneCharAxes(b.spine1, isRunning ? 0.08 : 0.03, 0, 0);
-      setBoneCharAxes(b.head, isRunning ? -0.18 : -0.05, 0, 0);
+      setBoneCharAxes(b.spine, isRunning ? 0.16 : 0.06, -twist * (isRunning ? 0.14 : 0.07), -twist * (isRunning ? 0.04 : 0.02));
+      setBoneCharAxes(b.spine1, isRunning ? 0.06 : 0.02, -twist * (isRunning ? 0.10 : 0.04), 0);
+      setBoneCharAxes(b.head, isRunning ? -0.26 : -0.07, twist * (isRunning ? 0.08 : 0.03), 0);
 
-      setBoneCharAxes(b.leftUpLeg, -legSwingL, 0, 0);
-      setBoneCharAxes(b.rightUpLeg, -legSwingR, 0, 0);
+      setBoneCharAxes(b.leftUpLeg, -legSwingL, 0, -0.03);
+      setBoneCharAxes(b.rightUpLeg, -legSwingR, 0, 0.03);
       setBoneCharAxes(b.leftLeg, kneeL, 0, 0);
       setBoneCharAxes(b.rightLeg, kneeR, 0, 0);
+      setBoneCharAxes(b.leftFoot, footL, 0, 0);
+      setBoneCharAxes(b.rightFoot, footR, 0, 0);
 
-      setBoneCharAxes(b.leftArm, -armSwingL, 0, -armTuck);
-      setBoneCharAxes(b.rightArm, -armSwingR, 0, armTuck);
-      setBoneCharAxes(b.leftForeArm, elbowL, 0, 0);
-      setBoneCharAxes(b.rightForeArm, elbowR, 0, 0);
+      setBoneCharAxes(b.leftArm, -armSwingL + (isRunning ? 0.10 : 0), twist * 0.06, -armTuck + (isRunning ? 0.08 : 0));
+      setBoneCharAxes(b.rightArm, -armSwingR + (isRunning ? 0.10 : 0), twist * 0.06, armTuck - (isRunning ? 0.08 : 0));
+      setBoneCharAxes(b.leftForeArm, elbowL, 0.12, 0);
+      setBoneCharAxes(b.rightForeArm, elbowR, -0.12, 0);
     } else if (!onGround) {
       if (b.hips) {
         b.hips.bone.position.y = b.hips.restLocalPos.y;
@@ -3424,7 +3473,7 @@ function initGame() {
 
   // Drivable Car
   const car = {
-    x: 5.5, y: 0, z: 54,
+    x: 5.5, y: 0, z: SPAWN_CAR_Z,
     vy: 0,
     prevGroundY: 0,
     slopeVy: 0,
@@ -3616,7 +3665,7 @@ function initGame() {
       el.className = "air-label" + (lm.name === "Ekana Stadium" ? " temple" : "");
       el.textContent = disp;
       container.appendChild(el);
-      airState.labelItems.push({ el, x: lm.x, z: lm.z, y: getTerrainHeight(lm.x, lm.z) + (lm.name === "Ekana Stadium" ? 56 : 26), isMain: lm.name === "Ekana Stadium" });
+      airState.labelItems.push({ el, x: lm.x, z: lm.z, y: getTerrainHeight(lm.x, lm.z) + (lm.name === "Ekana Stadium" ? 96 : 52), isMain: lm.name === "Ekana Stadium" });
     }
   }
 
@@ -3953,8 +4002,10 @@ function initGame() {
     player.mesh.position.set(player.x, player.y, player.z);
     airState.chuteGroup.visible = false;
     airState.chuteScale = 0;
-    camPitch = 0.52;
-    camSnapFrames = 2;
+    camera.fov = 60;
+    camera.updateProjectionMatrix();
+    camPitch = 0.14;
+    camSnapFrames = 3;
     updateActionPadMode();
     showToast("Skydiving! Steer to your spot · Tap CHUTE anytime", 2400);
   }
@@ -3966,7 +4017,10 @@ function initGame() {
     airState.chuteGroup.visible = true;
     airState.chuteGroup.scale.setScalar(0.16);
     player.vy = Math.max(player.vy, -9.5);
-    camPitch = Math.min(camPitch, 0.34);
+    camera.fov = 60;
+    camera.updateProjectionMatrix();
+    camPitch = clamp(camPitch, -0.22, 0.10);
+    camSnapFrames = 2;
     updateActionPadMode();
     showToast("Parachute opened — glide safely to land!", 2000);
   }
@@ -4074,6 +4128,8 @@ function initGame() {
   let camYaw = Math.PI; // Behind player facing North toward temple
   let camPitch = 0.05; // Nearly level at character eye height
   let camSnapFrames = 0;
+  let camOffsetInit = false;
+  let camOffX = 0, camOffY = 0, camOffZ = 0;
   let camManualTimer = 0;
   let orbitPointerId = null;
   let lastOrbitX = 0, lastOrbitY = 0;
@@ -4208,10 +4264,10 @@ function initGame() {
     camera.updateProjectionMatrix();
     scene.fog.density = 0.00088;
 
-    player.x = 0; player.z = 52; player.y = getGroundY(0, 52); player.vy = 0; player.vx = 0; player.vz = 0; player.yaw = Math.PI; player.onGround = true;
+    player.x = 0; player.z = SPAWN_PLAYER_Z; player.y = getGroundY(0, SPAWN_PLAYER_Z); player.vy = 0; player.vx = 0; player.vz = 0; player.yaw = Math.PI; player.onGround = true;
     player.mesh.position.set(player.x, player.y, player.z);
     player.mesh.rotation.set(0, player.yaw, 0);
-    car.x = 5.5; car.z = 54; car.y = getGroundY(5.5, 54); car.prevGroundY = car.y;
+    car.x = 5.5; car.z = SPAWN_CAR_Z; car.y = getGroundY(5.5, SPAWN_CAR_Z); car.prevGroundY = car.y;
     car.vy = 0; car.slopeVy = 0; car.airborne = false; car.inWater = false; car.suspOffset = 0; car.suspVel = 0;
     car.yaw = Math.PI; car.speed = 0; car.pitch = 0; car.roll = 0;
     car.mesh.position.set(car.x, car.y, car.z);
@@ -4281,8 +4337,8 @@ function initGame() {
     lastOrbitY = e.clientY;
     if (Math.hypot(dx, dy) < 0.7) return;
     camYaw -= dx * 0.0052;
-    const minP = airState.mode === "plane" ? -1.28 : (airState.mode !== "ground" ? -0.35 : -0.22);
-    const maxP = airState.mode === "plane" ? 1.38 : (airState.mode !== "ground" ? 1.25 : 0.95);
+    const minP = airState.mode === "plane" ? -1.28 : (airState.mode === "parachute" ? -0.22 : (airState.mode === "skydive" ? -0.30 : -0.22));
+    const maxP = airState.mode === "plane" ? 1.38 : (airState.mode === "parachute" ? 0.72 : 0.95);
     camPitch = clamp(camPitch + dy * 0.0040, minP, maxP);
     camManualTimer = 2.6;
   });
@@ -4652,11 +4708,11 @@ function initGame() {
 
     if (!isPlaying) {
       // Majestic golden-hour circling camera on start screen
-      titleOrbitAngle += dt * 0.16;
-      const rx = Math.sin(titleOrbitAngle) * 46;
-      const rz = Math.cos(titleOrbitAngle) * 46 + TEMPLE_POS.z;
-      camera.position.set(rx, 18 + Math.sin(t * 0.4) * 2.5, rz);
-      camera.lookAt(TEMPLE_POS.x, 10.5, TEMPLE_POS.z - 1);
+      titleOrbitAngle += dt * 0.14;
+      const rx = Math.sin(titleOrbitAngle) * 215;
+      const rz = Math.cos(titleOrbitAngle) * 215 + TEMPLE_POS.z;
+      camera.position.set(rx, 72 + Math.sin(t * 0.4) * 6, rz);
+      camera.lookAt(TEMPLE_POS.x, 28, TEMPLE_POS.z - 1);
       if (player.hasLocomotion && player.mixer) {
         if (player.actions.idle && player.activeActionName !== "idle") playLocomotionAction("idle", 1.0, false);
         player.mixer.update(dt);
@@ -4706,7 +4762,7 @@ function initGame() {
     const altFrac = airState.mode === "ground" ? 0 : clamp(player.y / AIR_CRUISE_Y, 0, 1);
     const targetFog = airState.mode === "ground" ? 0.00088 : lerp(0.00088, 0.000032, Math.pow(altFrac, 0.72));
     scene.fog.density = lerp(scene.fog.density, targetFog, clamp(dt * 3.2, 0, 1));
-    const targetFov = airState.mode === "ground" ? 60 : lerp(60, 68, altFrac);
+    const targetFov = airState.mode === "plane" ? lerp(60, 68, altFrac) : 60;
     if (Math.abs(camera.fov - targetFov) > 0.08) {
       camera.fov = lerp(camera.fov, targetFov, clamp(dt * 4.0, 0, 1));
       camera.updateProjectionMatrix();
@@ -5273,15 +5329,21 @@ function initGame() {
       const mapBias = clamp((pitch + 0.08) / 0.24, 0, 1);
       lookY = lerp(airState.planeY + 0.4, airState.planeY - 9.0, mapBias);
     } else if (airState.mode === "skydive") {
-      camDist = 8.4;
-      pitch = clamp(camPitch, -0.35, 1.25);
-      anchorY = player.y + 0.6;
-      lookY = player.y - 3.0;
+      // Exact same 3.25m framing & 60° FOV as on ground so character never shrinks during jump
+      camDist = 3.25;
+      pitch = clamp(camPitch, -0.30, 0.95);
+      anchorX += rightX * 0.34;
+      anchorZ += rightZ * 0.34;
+      anchorY = player.y + 1.56;
+      lookY = player.y + 1.48;
     } else if (airState.mode === "parachute") {
-      camDist = 11.2;
-      pitch = clamp(camPitch, -0.35, 1.22);
-      anchorY = player.y + 2.6;
-      lookY = player.y + 1.2;
+      // Exact same 3.25m framing & 60° FOV as on ground; canopy sits cleanly overhead
+      camDist = 3.25;
+      pitch = clamp(camPitch, -0.22, 0.72);
+      anchorX += rightX * 0.34;
+      anchorZ += rightZ * 0.34;
+      anchorY = player.y + 1.56;
+      lookY = player.y + 1.58;
     } else if (cameraMode === 0 && !player.inCar) {
       // Exact close framing matching the screenshot: big clear character & open road ahead
       anchorX += rightX * 0.34;
@@ -5302,13 +5364,34 @@ function initGame() {
     const desiredX = anchorX - fwdX * Math.cos(pitch) * camDist;
     const desiredZ = anchorZ - fwdZ * Math.cos(pitch) * camDist;
     const minY = airState.mode === "plane" ? 18 : Math.max(getGroundY(desiredX, desiredZ), getWaterSurfaceY(desiredX, desiredZ) - 0.1) + (player.inCar ? 1.25 : 0.78);
-    const desiredY = Math.max(minY, anchorY + Math.sin(pitch) * camDist + (airState.mode === "ground" ? (player.inCar ? 0.35 : 0.14) : 0));
+    const camHeightBias = airState.mode === "plane" ? 0 : (player.inCar ? 0.35 : 0.14);
+    const desiredY = Math.max(minY, anchorY + Math.sin(pitch) * camDist + camHeightBias);
 
-    // Frame-rate-independent exponential smoothing eliminates camera stutter/jitter
-    const smooth = instant ? 1 : (1 - Math.exp(-(airState.mode === "plane" ? 11 : 12) * dt));
-    camera.position.x = lerp(camera.position.x, desiredX, smooth);
-    camera.position.y = lerp(camera.position.y, desiredY, smooth);
-    camera.position.z = lerp(camera.position.z, desiredZ, smooth);
+    // Anchor-relative offset smoothing: ZERO velocity lag even at -95..-140 m/s skydive or parachute glide!
+    const desOffX = desiredX - anchorX;
+    const desOffY = desiredY - anchorY;
+    const desOffZ = desiredZ - anchorZ;
+    if (instant || !camOffsetInit) {
+      camOffX = desOffX;
+      camOffY = desOffY;
+      camOffZ = desOffZ;
+      camOffsetInit = true;
+    } else {
+      const smooth = 1 - Math.exp(-(airState.mode === "plane" ? 11 : 14) * dt);
+      camOffX = lerp(camOffX, desOffX, smooth);
+      camOffY = lerp(camOffY, desOffY, smooth);
+      camOffZ = lerp(camOffZ, desOffZ, smooth);
+      if (!player.inCar && airState.mode !== "plane") {
+        // Lock exact radial distance to character so turning/diving/gliding never pushes the camera away
+        const targetLen = Math.hypot(desOffX, desOffY, desOffZ) || camDist;
+        const curLen = Math.hypot(camOffX, camOffY, camOffZ) || targetLen;
+        const k = targetLen / curLen;
+        camOffX *= k;
+        camOffY *= k;
+        camOffZ *= k;
+      }
+    }
+    camera.position.set(anchorX + camOffX, Math.max(minY, anchorY + camOffY), anchorZ + camOffZ);
     camera.lookAt(anchorX, lookY, anchorZ);
 
     // Update live near-GLB / distant LOD across all 1000 Sakura + 500 Realistic trees
