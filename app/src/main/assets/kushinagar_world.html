@@ -908,7 +908,7 @@ function initGame() {
   // =========================================================================
   const canvas = document.getElementById("game-canvas");
   const renderer = new THREE.WebGLRenderer({ canvas, antialias: true, powerPreference: "high-performance" });
-  renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, 2));
+  renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, 1.5));
   renderer.setSize(window.innerWidth, window.innerHeight);
   renderer.shadowMap.enabled = true;
   renderer.shadowMap.type = THREE.PCFSoftShadowMap;
@@ -1871,8 +1871,8 @@ function initGame() {
   // Clusters of 1, 2, 3, and 4 with live near-GLB + distant pink LOD
   // =========================================================================
   const SAKURA_TARGET_COUNT = 1000;
-  const SAKURA_NEAR_MAX = 110;
-  const SAKURA_NEAR_RADIUS = 460;
+  const SAKURA_NEAR_MAX = 44;
+  const SAKURA_NEAR_RADIUS = 300;
   const sakuraState = {
     group: new THREE.Group(),
     trees: [],
@@ -1884,11 +1884,13 @@ function initGame() {
     glbBlossomMat: null,
     nearBarkIM: null,
     nearBlossomIM: null,
+    nearShadowIM: null,
     lodTrunkIM: null,
     lodCrownIM: null,
     lodCrownTopIM: null,
     lastFocusX: Infinity,
     lastFocusZ: Infinity,
+    lastYaw: Infinity,
     lastAirMode: null,
     dummy: new THREE.Object3D()
   };
@@ -1931,23 +1933,25 @@ function initGame() {
           g.applyMatrix4(normMat);
           g.computeVertexNormals();
           if (mName.includes("sakura") || mName.includes("leaf") || mName.includes("blossom") || (m && m.transparent)) {
-            const mat = m.clone();
-            // Cutout alphaTest eliminates transparent sorting flicker & runs fast across 100+ instances
-            mat.alphaTest = 0.42;
-            mat.transparent = false;
-            mat.depthWrite = true;
-            mat.side = THREE.DoubleSide;
-            mat.roughness = 0.88;
-            mat.metalness = 0.0;
+            if (m && m.map && m.map.encoding !== undefined) m.map.encoding = THREE.sRGBEncoding;
+            // Fast Lambert shader with exact embedded 2K blossom texture + alphaTest cutout
+            blossomMat = new THREE.MeshLambertMaterial({
+              map: m && m.map ? m.map : null,
+              color: lc(0xffffff),
+              alphaTest: 0.42,
+              transparent: false,
+              depthWrite: true,
+              side: THREE.DoubleSide
+            });
             blossomGeo = g;
-            blossomMat = mat;
           } else {
-            const mat = m.clone();
-            mat.side = THREE.DoubleSide;
-            mat.roughness = 0.94;
-            mat.metalness = 0.0;
+            if (m && m.map && m.map.encoding !== undefined) m.map.encoding = THREE.sRGBEncoding;
+            barkMat = new THREE.MeshLambertMaterial({
+              map: m && m.map ? m.map : null,
+              color: lc(0xffffff),
+              side: THREE.DoubleSide
+            });
             barkGeo = g;
-            barkMat = mat;
           }
         });
 
@@ -1960,21 +1964,33 @@ function initGame() {
           const nearBarkIM = new THREE.InstancedMesh(barkGeo, barkMat, SAKURA_NEAR_MAX);
           nearBarkIM.frustumCulled = false;
           nearBarkIM.castShadow = false;
-          nearBarkIM.receiveShadow = true;
+          nearBarkIM.receiveShadow = false;
           nearBarkIM.count = 0;
 
           const nearBlossomIM = new THREE.InstancedMesh(blossomGeo, blossomMat, SAKURA_NEAR_MAX);
           nearBlossomIM.frustumCulled = false;
-          nearBlossomIM.castShadow = true;
-          nearBlossomIM.receiveShadow = true;
+          nearBlossomIM.castShadow = false;
+          nearBlossomIM.receiveShadow = false;
           nearBlossomIM.count = 0;
+
+          // Ultra-fast soft ground shadow disc beneath each near GLB tree (0 shadow-map cost!)
+          const shGeo = new THREE.CircleGeometry(3.2, 8);
+          shGeo.rotateX(-Math.PI / 2);
+          const shMat = new THREE.MeshBasicMaterial({
+            color: 0x000000, transparent: true, opacity: 0.24,
+            depthWrite: false, polygonOffset: true, polygonOffsetFactor: -3, polygonOffsetUnits: -3
+          });
+          const nearShadowIM = new THREE.InstancedMesh(shGeo, shMat, SAKURA_NEAR_MAX);
+          nearShadowIM.frustumCulled = false;
+          nearShadowIM.count = 0;
 
           sakuraState.nearBarkIM = nearBarkIM;
           sakuraState.nearBlossomIM = nearBlossomIM;
-          sakuraState.group.add(nearBarkIM, nearBlossomIM);
+          sakuraState.nearShadowIM = nearShadowIM;
+          sakuraState.group.add(nearBarkIM, nearBlossomIM, nearShadowIM);
           sakuraState.glbLoaded = true;
-          sakuraState.lastFocusX = Infinity; // force immediate refresh
-          updateSakuraLOD(player.x, player.z, airState.mode === "plane");
+          sakuraState.lastFocusX = Infinity;
+          updateSakuraLOD(player.x, player.z, airState.mode === "plane", camYaw);
           showToast(`Sakura trees loaded (${sakuraState.trees.length})!`, 2000);
         }
         sakuraState.glbLoading = false;
@@ -1986,14 +2002,16 @@ function initGame() {
     );
   }
 
-  function updateSakuraLOD(focusX, focusZ, isAirborne) {
+  function updateSakuraLOD(focusX, focusZ, isAirborne, viewYaw = 0) {
     const trees = sakuraState.trees;
     if (!trees || trees.length === 0) return;
     const distMoved = Math.hypot(focusX - sakuraState.lastFocusX, focusZ - sakuraState.lastFocusZ);
-    if (distMoved < 28 && sakuraState.lastAirMode === isAirborne) return;
+    const yawDiff = Math.abs(Math.atan2(Math.sin(viewYaw - sakuraState.lastYaw), Math.cos(viewYaw - sakuraState.lastYaw)));
+    if (distMoved < 16 && yawDiff < 0.30 && sakuraState.lastAirMode === isAirborne) return;
 
     sakuraState.lastFocusX = focusX;
     sakuraState.lastFocusZ = focusZ;
+    sakuraState.lastYaw = viewYaw;
     sakuraState.lastAirMode = isAirborne;
 
     const dummy = sakuraState.dummy;
@@ -2003,12 +2021,20 @@ function initGame() {
 
     if (useGlb) {
       const rSq = SAKURA_NEAR_RADIUS * SAKURA_NEAR_RADIUS;
+      const bubbleSq = 60 * 60;
+      const fwdX = Math.sin(viewYaw), fwdZ = Math.cos(viewYaw);
       const candidates = [];
       for (let i = 0; i < trees.length; i++) {
         const tr = trees[i];
         const dx = tr.x - focusX, dz = tr.z - focusZ;
         const dSq = dx * dx + dz * dz;
-        if (dSq <= rSq) candidates.push({ idx: i, dSq });
+        if (dSq > rSq) continue;
+        // Generous 204° view-cone + 60m full-circle bubble avoids wasting GLB slots behind camera
+        if (dSq > bubbleSq) {
+          const invLen = 1 / Math.sqrt(dSq);
+          if ((dx * fwdX + dz * fwdZ) * invLen < -0.20) continue;
+        }
+        candidates.push({ idx: i, dSq });
       }
       candidates.sort((a, b) => a.dSq - b.dSq);
       nearCount = Math.min(SAKURA_NEAR_MAX, candidates.length);
@@ -2022,14 +2048,26 @@ function initGame() {
         dummy.updateMatrix();
         sakuraState.nearBarkIM.setMatrixAt(k, dummy.matrix);
         sakuraState.nearBlossomIM.setMatrixAt(k, dummy.matrix);
+        if (sakuraState.nearShadowIM) {
+          dummy.position.set(tr.x, tr.y + 0.30, tr.z);
+          dummy.rotation.set(0, 0, 0);
+          dummy.scale.setScalar(tr.scale);
+          dummy.updateMatrix();
+          sakuraState.nearShadowIM.setMatrixAt(k, dummy.matrix);
+        }
       }
       sakuraState.nearBarkIM.count = nearCount;
       sakuraState.nearBlossomIM.count = nearCount;
       sakuraState.nearBarkIM.instanceMatrix.needsUpdate = true;
       sakuraState.nearBlossomIM.instanceMatrix.needsUpdate = true;
+      if (sakuraState.nearShadowIM) {
+        sakuraState.nearShadowIM.count = nearCount;
+        sakuraState.nearShadowIM.instanceMatrix.needsUpdate = true;
+      }
     } else if (sakuraState.nearBarkIM && sakuraState.nearBlossomIM) {
       sakuraState.nearBarkIM.count = 0;
       sakuraState.nearBlossomIM.count = 0;
+      if (sakuraState.nearShadowIM) sakuraState.nearShadowIM.count = 0;
     }
 
     // Distant & airplane view pink Sakura LOD (always covers all non-GLB trees seamlessly!)
@@ -2290,19 +2328,21 @@ function initGame() {
   // 5c. 500 REALISTIC TREES (realistic_tree.glb) — added around Sakura & open land
   // =========================================================================
   const REALISTIC_TARGET_COUNT = 500;
-  const REALISTIC_NEAR_MAX = 32;
-  const REALISTIC_NEAR_RADIUS = 380;
+  const REALISTIC_NEAR_MAX = 14;
+  const REALISTIC_NEAR_RADIUS = 240;
   const realisticState = {
     group: new THREE.Group(),
     trees: [],
     glbLoaded: false,
     glbLoading: false,
     nearIMs: [], // array of InstancedMesh (leaves + branches + trunk)
+    nearShadowIM: null,
     lodTrunkIM: null,
     lodCrownIM: null,
     lodCrownTopIM: null,
     lastFocusX: Infinity,
     lastFocusZ: Infinity,
+    lastYaw: Infinity,
     lastAirMode: null,
     dummy: new THREE.Object3D()
   };
@@ -2346,11 +2386,9 @@ function initGame() {
           g.applyMatrix4(normMat);
           if (!g.attributes.normal) g.computeVertexNormals();
 
-          // Convert KHR_materials_pbrSpecularGlossiness cleanly to MeshStandardMaterial for reliable InstancedMesh rendering
+          // Fast Lambert shader preserving exact embedded diffuse textures & alphaTest cutout
           const matParams = {
             color: lc(0xffffff),
-            roughness: isLeaves ? 0.86 : 0.94,
-            metalness: 0.0,
             side: THREE.DoubleSide
           };
           if (srcMat && srcMat.map) {
@@ -2359,30 +2397,40 @@ function initGame() {
           } else {
             matParams.color = lc(isLeaves ? 0x3b7a36 : 0x564133);
           }
-          if (srcMat && srcMat.normalMap) {
-            matParams.normalMap = srcMat.normalMap;
-          }
           if (isLeaves) {
             matParams.alphaTest = 0.42;
             matParams.transparent = false;
             matParams.depthWrite = true;
           }
 
-          const mat = new THREE.MeshStandardMaterial(matParams);
+          const mat = new THREE.MeshLambertMaterial(matParams);
           const im = new THREE.InstancedMesh(g, mat, REALISTIC_NEAR_MAX);
           im.frustumCulled = false;
-          im.castShadow = isLeaves;
-          im.receiveShadow = true;
+          im.castShadow = false;
+          im.receiveShadow = false;
           im.count = 0;
           nearIMs.push(im);
         });
 
         if (nearIMs.length > 0) {
+          // Ultra-fast soft ground shadow disc beneath each near realistic tree (0 shadow-map cost!)
+          const shGeo = new THREE.CircleGeometry(3.8, 8);
+          shGeo.rotateX(-Math.PI / 2);
+          const shMat = new THREE.MeshBasicMaterial({
+            color: 0x000000, transparent: true, opacity: 0.28,
+            depthWrite: false, polygonOffset: true, polygonOffsetFactor: -3, polygonOffsetUnits: -3
+          });
+          const nearShadowIM = new THREE.InstancedMesh(shGeo, shMat, REALISTIC_NEAR_MAX);
+          nearShadowIM.frustumCulled = false;
+          nearShadowIM.count = 0;
+
           realisticState.nearIMs = nearIMs;
+          realisticState.nearShadowIM = nearShadowIM;
           nearIMs.forEach((im) => realisticState.group.add(im));
+          realisticState.group.add(nearShadowIM);
           realisticState.glbLoaded = true;
           realisticState.lastFocusX = Infinity;
-          updateRealisticTreeLOD(player.x, player.z, airState.mode === "plane");
+          updateRealisticTreeLOD(player.x, player.z, airState.mode === "plane", camYaw);
           showToast(`Realistic trees ready (${realisticState.trees.length})!`, 2000);
         }
         realisticState.glbLoading = false;
@@ -2394,14 +2442,16 @@ function initGame() {
     );
   }
 
-  function updateRealisticTreeLOD(focusX, focusZ, isAirborne) {
+  function updateRealisticTreeLOD(focusX, focusZ, isAirborne, viewYaw = 0) {
     const trees = realisticState.trees;
     if (!trees || trees.length === 0) return;
     const distMoved = Math.hypot(focusX - realisticState.lastFocusX, focusZ - realisticState.lastFocusZ);
-    if (distMoved < 28 && realisticState.lastAirMode === isAirborne) return;
+    const yawDiff = Math.abs(Math.atan2(Math.sin(viewYaw - realisticState.lastYaw), Math.cos(viewYaw - realisticState.lastYaw)));
+    if (distMoved < 16 && yawDiff < 0.30 && realisticState.lastAirMode === isAirborne) return;
 
     realisticState.lastFocusX = focusX;
     realisticState.lastFocusZ = focusZ;
+    realisticState.lastYaw = viewYaw;
     realisticState.lastAirMode = isAirborne;
 
     const dummy = realisticState.dummy;
@@ -2411,12 +2461,19 @@ function initGame() {
 
     if (useGlb) {
       const rSq = REALISTIC_NEAR_RADIUS * REALISTIC_NEAR_RADIUS;
+      const bubbleSq = 60 * 60;
+      const fwdX = Math.sin(viewYaw), fwdZ = Math.cos(viewYaw);
       const candidates = [];
       for (let i = 0; i < trees.length; i++) {
         const tr = trees[i];
         const dx = tr.x - focusX, dz = tr.z - focusZ;
         const dSq = dx * dx + dz * dz;
-        if (dSq <= rSq) candidates.push({ idx: i, dSq });
+        if (dSq > rSq) continue;
+        if (dSq > bubbleSq) {
+          const invLen = 1 / Math.sqrt(dSq);
+          if ((dx * fwdX + dz * fwdZ) * invLen < -0.20) continue;
+        }
+        candidates.push({ idx: i, dSq });
       }
       candidates.sort((a, b) => a.dSq - b.dSq);
       nearCount = Math.min(REALISTIC_NEAR_MAX, candidates.length);
@@ -2431,16 +2488,28 @@ function initGame() {
         for (let m = 0; m < realisticState.nearIMs.length; m++) {
           realisticState.nearIMs[m].setMatrixAt(k, dummy.matrix);
         }
+        if (realisticState.nearShadowIM) {
+          dummy.position.set(tr.x, tr.y + 0.34, tr.z);
+          dummy.rotation.set(0, 0, 0);
+          dummy.scale.setScalar(tr.scale);
+          dummy.updateMatrix();
+          realisticState.nearShadowIM.setMatrixAt(k, dummy.matrix);
+        }
       }
       for (let m = 0; m < realisticState.nearIMs.length; m++) {
         const im = realisticState.nearIMs[m];
         im.count = nearCount;
         im.instanceMatrix.needsUpdate = true;
       }
+      if (realisticState.nearShadowIM) {
+        realisticState.nearShadowIM.count = nearCount;
+        realisticState.nearShadowIM.instanceMatrix.needsUpdate = true;
+      }
     } else {
       for (let m = 0; m < realisticState.nearIMs.length; m++) {
         realisticState.nearIMs[m].count = 0;
       }
+      if (realisticState.nearShadowIM) realisticState.nearShadowIM.count = 0;
     }
 
     // Distant & airplane view lush green multi-crown LOD for all remaining realistic trees
@@ -5198,8 +5267,8 @@ function initGame() {
     camera.lookAt(anchorX, lookY, anchorZ);
 
     // Update live near-GLB / distant LOD across all 1000 Sakura + 500 Realistic trees
-    updateSakuraLOD(targetX, targetZ, airState.mode === "plane");
-    updateRealisticTreeLOD(targetX, targetZ, airState.mode === "plane");
+    updateSakuraLOD(targetX, targetZ, airState.mode === "plane", camYaw);
+    updateRealisticTreeLOD(targetX, targetZ, airState.mode === "plane", camYaw);
 
     // Update top compass bar & floating 3D landmark name plates while airborne
     if (airState.mode !== "ground") {
