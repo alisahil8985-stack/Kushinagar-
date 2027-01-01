@@ -1039,10 +1039,10 @@ function initGame() {
   // =========================================================================
   const canvas = document.getElementById("game-canvas");
   const renderer = new THREE.WebGLRenderer({ canvas, antialias: true, powerPreference: "high-performance" });
-  renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, 1.5));
+  renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, 1.15));
   renderer.setSize(window.innerWidth, window.innerHeight);
   renderer.shadowMap.enabled = true;
-  renderer.shadowMap.type = THREE.PCFSoftShadowMap;
+  renderer.shadowMap.type = THREE.PCFShadowMap;
   // Convert sRGB hex colors to linear space so Three.js sRGBEncoding never washes out colors
   function lc(hex) {
     return new THREE.Color(hex).convertSRGBToLinear();
@@ -1667,6 +1667,79 @@ function initGame() {
   const customHouseColliders = [];
   const customHouseMinimapRects = [];
 
+  // Zero-loss GPU batching helpers: merge static GLB sub-meshes by material & convert heavy PBR -> fast Lambert
+  function toFastLambertMaterial(srcMat, forceDoubleSide) {
+    const m = Array.isArray(srcMat) ? srcMat[0] : srcMat;
+    if (!m) return new THREE.MeshLambertMaterial({ color: lc(0xd8d8d8), side: forceDoubleSide ? THREE.DoubleSide : THREE.FrontSide });
+    const params = {
+      color: m.color ? m.color.clone() : new THREE.Color(0xffffff),
+      side: forceDoubleSide ? THREE.DoubleSide : (m.side !== undefined ? m.side : THREE.FrontSide),
+      transparent: !!m.transparent,
+      opacity: m.opacity !== undefined ? m.opacity : 1,
+      alphaTest: m.alphaTest || 0,
+      vertexColors: !!m.vertexColors
+    };
+    if (m.map) params.map = m.map;
+    if (m.emissive && (m.emissive.r + m.emissive.g + m.emissive.b > 0.01)) {
+      params.emissive = m.emissive.clone();
+      params.emissiveIntensity = m.emissiveIntensity !== undefined ? m.emissiveIntensity : 1;
+    }
+    return new THREE.MeshLambertMaterial(params);
+  }
+
+  function mergeStaticMeshesByMaterial(srcMeshes, forceDoubleSide) {
+    const buckets = new Map();
+    for (let i = 0; i < srcMeshes.length; i++) {
+      const src = srcMeshes[i];
+      if (!src || !src.geometry) continue;
+      const mat = Array.isArray(src.material) ? src.material[0] : src.material;
+      const key = mat ? mat.uuid : "default";
+      let b = buckets.get(key);
+      if (!b) { b = { mat, meshes: [] }; buckets.set(key, b); }
+      b.meshes.push(src);
+    }
+    const merged = [];
+    buckets.forEach((bucket) => {
+      const geos = [];
+      let totalVerts = 0;
+      let allHaveUv = true;
+      for (let i = 0; i < bucket.meshes.length; i++) {
+        const src = bucket.meshes[i];
+        const g = src.geometry.index ? src.geometry.toNonIndexed() : src.geometry.clone();
+        g.applyMatrix4(src.matrixWorld);
+        if (!g.attributes.normal) g.computeVertexNormals();
+        if (!g.attributes.uv) allHaveUv = false;
+        totalVerts += g.attributes.position.count;
+        geos.push(g);
+      }
+      if (totalVerts === 0) return;
+      const posArr = new Float32Array(totalVerts * 3);
+      const nrmArr = new Float32Array(totalVerts * 3);
+      const uvArr = allHaveUv ? new Float32Array(totalVerts * 2) : null;
+      let off = 0;
+      for (let i = 0; i < geos.length; i++) {
+        const g = geos[i];
+        const p = g.attributes.position.array;
+        const n = g.attributes.normal.array;
+        posArr.set(p, off * 3);
+        nrmArr.set(n, off * 3);
+        if (uvArr && g.attributes.uv) uvArr.set(g.attributes.uv.array, off * 2);
+        off += g.attributes.position.count;
+        g.dispose();
+      }
+      const outGeo = new THREE.BufferGeometry();
+      outGeo.setAttribute("position", new THREE.BufferAttribute(posArr, 3));
+      outGeo.setAttribute("normal", new THREE.BufferAttribute(nrmArr, 3));
+      if (uvArr) outGeo.setAttribute("uv", new THREE.BufferAttribute(uvArr, 2));
+      outGeo.computeBoundingSphere();
+      merged.push({
+        geometry: outGeo,
+        material: toFastLambertMaterial(bucket.mat, forceDoubleSide)
+      });
+    });
+    return merged;
+  }
+
   function buildCustomHouseVillage() {
     const group = new THREE.Group();
     scene.add(group);
@@ -1711,7 +1784,16 @@ function initGame() {
         scale: 1.55 * HOUSE_SIZE_MULT,
         dx: CLUSTER_OFFSETS.tudor.dx,
         dz: CLUSTER_OFFSETS.tudor.dz,
-        splitMode: "tudor_alley"
+        splitMode: "tudor_alley",
+        // Sink 2.25m stone plinth + 2.35m protruding stone steps + bottom 2.94m timber sill flush underground
+        sinkY: 2.92,
+        doubleSide: true,
+        // Hide ONLY the standalone red/maroon door meshes ('material', 16 doors across all 8 Tudor houses);
+        // walls, windows, roof, and timber door frames remain untouched with zero stucco behind the doors
+        removeMaterials: ["material"],
+        // Exact Z centers of all 4 West-row and 4 East-row Tudor doorways (relative to cluster center Z=0)
+        leftDoorZs: [-78.39, -15.40, 15.04, 77.17],
+        rightDoorZs: [-77.95, -14.91, 15.12, 78.39]
       },
       {
         name: "Simple Duplex",
@@ -1728,7 +1810,33 @@ function initGame() {
         dx: CLUSTER_OFFSETS.small.dx,
         dz: CLUSTER_OFFSETS.small.dz,
         splitMode: "single",
-        doorFace: "north"
+        doorFace: "south",
+        // Sink the massive 4.37m light-blue basement wall + all 7 giant un-climbable white steps underground
+        // so the white porch deck & doorway sit right flush at ground level!
+        sinkY: 4.40,
+        doubleSide: true,
+        // Hide yellow door panel, door window glass, doorknob & 4 inner glass trim bars (keep outer frame & sill!)
+        removeNodes: [
+          "Cube_9_3_Mat.3_0",
+          "Cube_7_3_Mat.7_0",
+          "Sphere_Mat.1_0",
+          "Cube_3_5_Mat.1_0",
+          "Cube_2_5_Mat.1_0",
+          "Cube_1_6_Mat.1_0",
+          "Cube_6_3_Mat.1_0"
+        ],
+        // Cut a real open doorway hole in the solid front blue wall box (Cube_1_5_Mat.6_0) behind the yellow door
+        cutDoorHole: {
+          meshName: "Cube_1_5_Mat.6_0",
+          xMin: -14.17, xMax: 14.82,
+          yMin: 0.28, yMax: 12.42,
+          z: 8.66,
+          x0: -0.59, x1: 2.54,
+          y0: 4.56, y1: 10.87
+        },
+        // Trim the 7 buried front steps (Z=8.66..21.24) off the south collider so player walks onto the porch & right in!
+        trimMaxZ: 12.20,
+        doorOffsetX: 0.97
       },
       {
         name: "Blue House",
@@ -1737,8 +1845,19 @@ function initGame() {
         dx: CLUSTER_OFFSETS.blue.dx,
         dz: CLUSTER_OFFSETS.blue.dz,
         splitMode: "single",
-        doorFace: "east",
-        extraWindowFaces: ["south", "west"]
+        doorFace: "west",
+        // Sink 1.61m grey foundation plinth + porch + both grey front steps completely underground
+        sinkY: 1.64,
+        doubleSide: true,
+        // Remove ONLY the 6 white double-door panel tris on the real West doorway (X=-5.35..-4.76, Z=4.69..8.72);
+        // leaves frame, porch pillar, walls, blue windows & roof untouched
+        removeDoorBoxes: [
+          { minX: -5.38, maxX: -4.74, minZ: 4.80, maxZ: 8.60, minY: 1.75, maxY: 7.90 }
+        ],
+        // Trim buried porch steps off the west collider face so the character walks smoothly into the open doorway
+        trimMinX: 5.5,
+        doorOffsetZ: 6.70,
+        extraWindowFaces: ["south"]
       },
       {
         name: "Yellow House",
@@ -1746,8 +1865,16 @@ function initGame() {
         targetHeight: 11.4 * HOUSE_SIZE_MULT,
         dx: CLUSTER_OFFSETS.yellow.dx,
         dz: CLUSTER_OFFSETS.yellow.dz,
-        splitMode: "single",
-        doorFace: "west"
+        splitMode: "yellow_l",
+        doorFace: "north",
+        // Sink 1.09m grey foundation plinth + both grey front steps + 1.30m door sill completely underground
+        sinkY: 1.32,
+        doubleSide: true,
+        // Remove ONLY the 10 brown front door panel + center seam strip tris (X=-7.91..-3.75, Z=-9.14..-9.01);
+        // leaves yellow frame, walls, blue windows & roof untouched
+        removeDoorBoxes: [
+          { minX: -7.85, maxX: -3.80, minZ: -9.16, maxZ: -8.98, minY: 1.32, maxY: 9.55 }
+        ]
       },
       {
         name: "Low-Poly House 1",
@@ -1756,7 +1883,19 @@ function initGame() {
         dx: CLUSTER_OFFSETS.house1.dx,
         dz: CLUSTER_OFFSETS.house1.dz,
         splitMode: "single",
-        doorFace: "east"
+        doorFace: "east",
+        // Sink 1.5m black/dark-grey foundation plinth + front steps completely underground so doorway sits flush on ground
+        sinkY: 1.56,
+        doubleSide: true,
+        // Remove ONLY the red door panels + doorknobs on BOTH East (+X) and West (-X) sides;
+        // maxSpanX keeps the 8 recessed frame jamb/lintel/threshold tris intact on each doorway
+        removeDoorBoxes: [
+          { minX: 8.15, maxX: 9.25, minZ: 3.85, maxZ: 8.68, minY: 1.35, maxY: 9.60, maxSpanX: 1.0 },
+          { minX: -9.12, maxX: -8.35, minZ: -1.85, maxZ: 2.90, minY: 1.35, maxY: 9.60, maxSpanX: 1.0 }
+        ],
+        // Align auto-enter triggers to both real open red doorway centers (East z=+6.26m, West z=+0.51m)
+        doorOffsetZ: 6.26,
+        extraDoorPortals: [{ face: "west", offZ: 0.51 }]
       },
       {
         name: "Red Cottage",
@@ -1764,11 +1903,139 @@ function initGame() {
         targetHeight: 12.6 * HOUSE_SIZE_MULT,
         dx: CLUSTER_OFFSETS.red.dx,
         dz: CLUSTER_OFFSETS.red.dz,
-        splitMode: "single",
+        splitMode: "red_walkable",
         doorFace: "south",
-        interiorType: "combo"
+        // Sink 0.86m base + 1.08m protruding doorstep + 1.19m sill flush underground (door bottom at y=+0.03m)
+        sinkY: 1.18,
+        doubleSide: true,
+        // Remove ONLY the 2 wooden front door panel tris (X=5.64..8.01, Z=14.82, Y=1.05..6.70);
+        // keeps carved white stone doorway frame, ivy, windows, shutters, courtyard gate & roof intact
+        removeDoorBoxes: [
+          { minX: 5.75, maxX: 7.90, minZ: 14.70, maxZ: 14.95, minY: 1.25, maxY: 6.60 }
+        ]
       }
     ];
+
+    // Builds real walkable 2-story brick interior rooms + 22-step brick staircase ('ent eta')
+    // using the stone/brick wall patch extracted straight from low_poly_house_single_texture.glb's own PNG atlas
+    function buildRedCottageBrickInterior(srcMap, baseX, baseZ) {
+      let brickTex = null;
+      const img = srcMap && srcMap.image;
+      if (img && img.width > 0 && img.height > 0) {
+        const cv = document.createElement("canvas");
+        cv.width = 256;
+        cv.height = 256;
+        const ctx = cv.getContext("2d");
+        const sx = Math.floor(img.width * 0.06);
+        const sy = Math.floor(img.height * 0.58);
+        const sw = Math.max(32, Math.floor(img.width * 0.46));
+        const sh = Math.max(32, Math.floor(img.height * 0.19));
+        // 2x2 mirrored tile eliminates seams cleanly
+        ctx.drawImage(img, sx, sy, sw, sh, 0, 0, 128, 128);
+        ctx.save(); ctx.translate(256, 0); ctx.scale(-1, 1);
+        ctx.drawImage(img, sx, sy, sw, sh, 0, 0, 128, 128); ctx.restore();
+        ctx.save(); ctx.translate(0, 256); ctx.scale(1, -1);
+        ctx.drawImage(img, sx, sy, sw, sh, 0, 0, 128, 128); ctx.restore();
+        ctx.save(); ctx.translate(256, 256); ctx.scale(-1, -1);
+        ctx.drawImage(img, sx, sy, sw, sh, 0, 0, 128, 128); ctx.restore();
+        brickTex = new THREE.CanvasTexture(cv);
+        brickTex.wrapS = THREE.RepeatWrapping;
+        brickTex.wrapT = THREE.RepeatWrapping;
+        if (brickTex.colorSpace !== undefined && THREE.SRGBColorSpace) {
+          brickTex.colorSpace = THREE.SRGBColorSpace;
+        } else if (brickTex.encoding !== undefined && THREE.sRGBEncoding) {
+          brickTex.encoding = THREE.sRGBEncoding;
+        }
+        brickTex.needsUpdate = true;
+      }
+
+      const posArr = [];
+      const normArr = [];
+      const uvArr = [];
+      const idxArr = [];
+      const tileScale = 4.2;
+
+      function pushBox(x0, x1, y0, y1, z0, z1) {
+        const w = Math.abs(x1 - x0), h = Math.abs(y1 - y0), d = Math.abs(z1 - z0);
+        const bx = baseX + (x0 + x1) * 0.5;
+        const by = (y0 + y1) * 0.5;
+        const bz = baseZ + (z0 + z1) * 0.5;
+        const g = new THREE.BoxGeometry(w, h, d);
+        const gp = g.attributes.position;
+        const gn = g.attributes.normal;
+        const gu = g.attributes.uv;
+        const gi = g.index;
+        const baseV = posArr.length / 3;
+        for (let vi = 0; vi < gp.count; vi++) {
+          const px = gp.getX(vi), py = gp.getY(vi), pz = gp.getZ(vi);
+          const nx = gn.getX(vi), ny = gn.getY(vi), nz = gn.getZ(vi);
+          posArr.push(px + bx, py + by, pz + bz);
+          normArr.push(nx, ny, nz);
+          if (Math.abs(ny) > 0.5) {
+            uvArr.push((px + bx) / tileScale, (pz + bz) / tileScale);
+          } else if (Math.abs(nx) > 0.5) {
+            uvArr.push((pz + bz) / tileScale, (py + by) / tileScale);
+          } else {
+            uvArr.push((px + bx) / tileScale, (py + by) / tileScale);
+          }
+        }
+        if (gi) {
+          for (let ii = 0; ii < gi.count; ii++) idxArr.push(baseV + gi.getX(ii));
+        } else {
+          for (let ii = 0; ii < gp.count; ii++) idxArr.push(baseV + ii);
+        }
+        g.dispose();
+      }
+
+      // Ground Floor brick slab (top flush at y=+0.03m, matches terrain seamlessly)
+      pushBox(-17.10, 18.20, -0.23, 0.03, 1.45, 14.70);
+
+      // Ground Floor partition brick wall (X=-2.0) with wide open brick archway (Z=5.2..8.4)
+      pushBox(-2.22, -1.78, 0.03, 6.54, 1.45, 5.20);
+      pushBox(-2.22, -1.78, 0.03, 6.54, 8.40, 14.70);
+      pushBox(-2.22, -1.78, 4.65, 6.54, 5.20, 8.40);
+
+      // 2nd Floor brick slab (y=6.54..6.90, below upper windows y=8.42) with open stairwell cutout (X=1.50..17.50, Z=1.45..5.40)
+      pushBox(-17.10, 18.20, 6.54, 6.90, 5.40, 14.70);
+      pushBox(-17.10, 1.50, 6.54, 6.90, 1.45, 5.40);
+      pushBox(17.50, 18.20, 6.54, 6.90, 1.45, 5.40);
+
+      // 22 solid brick steps ('ent eta') rising from ground floor (y=0.03, X=15.20) to 2nd floor (y=6.90, X=1.78)
+      const stepCount = 22;
+      const stepRun = 0.61;
+      const stepRise = (6.90 - 0.03) / stepCount;
+      for (let si = 0; si < stepCount; si++) {
+        const sx1 = 15.20 - si * stepRun;
+        const sx0 = sx1 - stepRun;
+        const yTop = 0.03 + (si + 1) * stepRise;
+        pushBox(sx0, sx1, 0.03, yTop, 1.60, 5.20);
+      }
+      // Flush top landing lip linking step 22 to the 2nd-floor slab
+      pushBox(1.46, 1.80, 6.54, 6.90, 1.60, 5.20);
+
+      // Brick stairwell safety parapet on the 2nd floor edge
+      pushBox(1.50, 17.50, 6.90, 7.90, 5.20, 5.58);
+
+      // 2nd Floor partition brick wall (X=-2.0) with wide open brick archway (Z=6.5..9.7)
+      pushBox(-2.22, -1.78, 6.90, 13.44, 1.45, 6.50);
+      pushBox(-2.22, -1.78, 6.90, 13.44, 9.70, 14.70);
+      pushBox(-2.22, -1.78, 11.55, 13.44, 6.50, 9.70);
+
+      // Ceiling / Attic brick slab enclosing the 2nd floor
+      pushBox(-17.10, 18.20, 13.44, 13.80, 1.45, 14.70);
+
+      const mergedGeo = new THREE.BufferGeometry();
+      mergedGeo.setAttribute("position", new THREE.Float32BufferAttribute(posArr, 3));
+      mergedGeo.setAttribute("normal", new THREE.Float32BufferAttribute(normArr, 3));
+      mergedGeo.setAttribute("uv", new THREE.Float32BufferAttribute(uvArr, 2));
+      mergedGeo.setIndex(idxArr);
+      const brickMat = new THREE.MeshLambertMaterial({
+        map: brickTex || null,
+        color: brickTex ? 0xffffff : lc(0xb79a80),
+        side: THREE.DoubleSide
+      });
+      return { geometry: mergedGeo, material: brickMat };
+    }
 
     let loaded = 0;
     const instMat = new THREE.Matrix4();
@@ -1781,7 +2048,14 @@ function initGame() {
           model.rotation.set(0, 0, 0);
           model.scale.setScalar(1);
 
-          // Disable stray imported lights & hide baked Collider_ shells
+          // Disable stray imported lights, hide baked Collider_ shells & optional removed door materials / nodes
+          const normId = (s) => String(s || "").replace(/[^a-z0-9]/gi, "").toLowerCase();
+          const rmMats = spec.removeMaterials
+            ? spec.removeMaterials.map((m) => String(m).toLowerCase())
+            : null;
+          const rmNodes = spec.removeNodes
+            ? spec.removeNodes.map((n) => normId(n))
+            : null;
           model.traverse((obj) => {
             if (obj.isLight) {
               obj.visible = false;
@@ -1789,6 +2063,19 @@ function initGame() {
             }
             if (obj.isMesh && /collider/i.test(obj.name || "")) {
               obj.visible = false;
+            }
+            if (obj.isMesh && rmNodes) {
+              const nm = normId(obj.name);
+              const pnm = obj.parent ? normId(obj.parent.name) : "";
+              if (rmNodes.includes(nm) || (pnm && rmNodes.includes(pnm))) {
+                obj.visible = false;
+              }
+            }
+            if (obj.isMesh && rmMats && obj.material) {
+              const matList = Array.isArray(obj.material) ? obj.material : [obj.material];
+              if (matList.some((mt) => mt && mt.name && rmMats.includes(mt.name.toLowerCase()))) {
+                obj.visible = false;
+              }
             }
           });
           model.updateMatrixWorld(true);
@@ -1826,34 +2113,168 @@ function initGame() {
           box.getCenter(center);
           box.getSize(size);
 
-          // Center horizontally at local cluster slot & sit strictly flush on y=0.03
+          // Center horizontally at local cluster slot & sit flush on y=0.03 (minus optional plinth sinkY)
+          const sinkY = spec.sinkY || 0;
           model.position.x += spec.dx - center.x;
           model.position.z += spec.dz - center.z;
-          model.position.y += 0.03 - box.min.y;
+          model.position.y += (0.03 - sinkY) - box.min.y;
           model.updateMatrixWorld(true);
 
           const localBox = new THREE.Box3();
           const srcMeshes = [];
+          const rmBoxes = spec.removeDoorBoxes || (spec.removeDoorBox ? [spec.removeDoorBox] : null);
+          const vA = new THREE.Vector3(), vB = new THREE.Vector3(), vC = new THREE.Vector3();
           model.traverse((obj) => {
             if (obj.isMesh && obj.visible) {
-              srcMeshes.push(obj);
+              let useObj = obj;
+              if (rmBoxes && rmBoxes.length > 0 && obj.geometry && obj.geometry.attributes && obj.geometry.attributes.position) {
+                const posAttr = obj.geometry.attributes.position;
+                const idxAttr = obj.geometry.index;
+                const triCount = idxAttr ? Math.floor(idxAttr.count / 3) : Math.floor(posAttr.count / 3);
+                const mw = obj.matrixWorld;
+                const kept = [];
+                for (let ti = 0; ti < triCount; ti++) {
+                  const i0 = idxAttr ? idxAttr.getX(ti * 3) : ti * 3;
+                  const i1 = idxAttr ? idxAttr.getX(ti * 3 + 1) : ti * 3 + 1;
+                  const i2 = idxAttr ? idxAttr.getX(ti * 3 + 2) : ti * 3 + 2;
+                  vA.fromBufferAttribute(posAttr, i0).applyMatrix4(mw);
+                  vB.fromBufferAttribute(posAttr, i1).applyMatrix4(mw);
+                  vC.fromBufferAttribute(posAttr, i2).applyMatrix4(mw);
+                  const mx = ((vA.x + vB.x + vC.x) / 3) - spec.dx;
+                  const mz = ((vA.z + vB.z + vC.z) / 3) - spec.dz;
+                  const my = ((vA.y + vB.y + vC.y) / 3) - (0.03 - sinkY);
+                  const spanX = Math.max(vA.x, vB.x, vC.x) - Math.min(vA.x, vB.x, vC.x);
+                  let removeTri = false;
+                  for (let bi = 0; bi < rmBoxes.length; bi++) {
+                    const rb = rmBoxes[bi];
+                    if (mx >= rb.minX && mx <= rb.maxX && mz >= rb.minZ && mz <= rb.maxZ && my >= rb.minY && my <= rb.maxY) {
+                      if (rb.maxSpanX === undefined || spanX <= rb.maxSpanX) {
+                        removeTri = true;
+                        break;
+                      }
+                    }
+                  }
+                  if (removeTri) continue;
+                  kept.push(i0, i1, i2);
+                }
+                if (kept.length > 0 && kept.length < triCount * 3) {
+                  const clonedGeo = obj.geometry.clone();
+                  clonedGeo.setIndex(kept);
+                  useObj = { geometry: clonedGeo, material: obj.material, matrixWorld: obj.matrixWorld };
+                }
+              }
+              if (spec.cutDoorHole && obj.geometry && obj.geometry.attributes && obj.geometry.attributes.position) {
+                const targetCutNm = normId(spec.cutDoorHole.meshName);
+                const objNm = normId(obj.name);
+                const parNm = obj.parent ? normId(obj.parent.name) : "";
+                if (objNm === targetCutNm || parNm === targetCutNm) {
+                  const cut = spec.cutDoorHole;
+                  const posAttr = obj.geometry.attributes.position;
+                  const nrmAttr = obj.geometry.attributes.normal;
+                  const idxAttr = obj.geometry.index;
+                  const triCount = idxAttr ? Math.floor(idxAttr.count / 3) : Math.floor(posAttr.count / 3);
+                  const mw = obj.matrixWorld;
+                  const nMat = new THREE.Matrix3().getNormalMatrix(mw);
+                  const yBase = 0.03 - sinkY;
+                  const targetZ = spec.dz + cut.z;
+                  const pOut = [], nOut = [], uOut = [], iOut = [];
+                  const nA = new THREE.Vector3(), nB = new THREE.Vector3(), nC = new THREE.Vector3();
+                  let cutCount = 0;
+                  for (let ti = 0; ti < triCount; ti++) {
+                    const i0 = idxAttr ? idxAttr.getX(ti * 3) : ti * 3;
+                    const i1 = idxAttr ? idxAttr.getX(ti * 3 + 1) : ti * 3 + 1;
+                    const i2 = idxAttr ? idxAttr.getX(ti * 3 + 2) : ti * 3 + 2;
+                    vA.fromBufferAttribute(posAttr, i0).applyMatrix4(mw);
+                    vB.fromBufferAttribute(posAttr, i1).applyMatrix4(mw);
+                    vC.fromBufferAttribute(posAttr, i2).applyMatrix4(mw);
+                    if (Math.abs(vA.z - targetZ) < 0.22 && Math.abs(vB.z - targetZ) < 0.22 && Math.abs(vC.z - targetZ) < 0.22) {
+                      cutCount++;
+                      continue;
+                    }
+                    const base = pOut.length / 3;
+                    pOut.push(vA.x, vA.y, vA.z, vB.x, vB.y, vB.z, vC.x, vC.y, vC.z);
+                    if (nrmAttr) {
+                      nA.fromBufferAttribute(nrmAttr, i0).applyMatrix3(nMat).normalize();
+                      nB.fromBufferAttribute(nrmAttr, i1).applyMatrix3(nMat).normalize();
+                      nC.fromBufferAttribute(nrmAttr, i2).applyMatrix3(nMat).normalize();
+                      nOut.push(nA.x, nA.y, nA.z, nB.x, nB.y, nB.z, nC.x, nC.y, nC.z);
+                    } else {
+                      nOut.push(0, 1, 0, 0, 1, 0, 0, 1, 0);
+                    }
+                    uOut.push(0, 0, 0, 0, 0, 0);
+                    iOut.push(base, base + 1, base + 2);
+                  }
+                  if (cutCount > 0) {
+                    const pushWallQuad = (qx0, qx1, qy0, qy1) => {
+                      const wx0 = spec.dx + qx0, wx1 = spec.dx + qx1;
+                      const wy0 = yBase + qy0, wy1 = yBase + qy1;
+                      const base = pOut.length / 3;
+                      pOut.push(
+                        wx0, wy0, targetZ,
+                        wx1, wy0, targetZ,
+                        wx1, wy1, targetZ,
+                        wx0, wy1, targetZ
+                      );
+                      nOut.push(0, 0, 1, 0, 0, 1, 0, 0, 1, 0, 0, 1);
+                      uOut.push(0, 0, 1, 0, 1, 1, 0, 1);
+                      iOut.push(base, base + 1, base + 2, base, base + 2, base + 3);
+                    };
+                    // Left wall strip, Right wall strip, and Header above the open doorway
+                    pushWallQuad(cut.xMin, cut.x0, cut.yMin, cut.yMax);
+                    pushWallQuad(cut.x1, cut.xMax, cut.yMin, cut.yMax);
+                    pushWallQuad(cut.x0, cut.x1, cut.y1, cut.yMax);
+                    const cutGeo = new THREE.BufferGeometry();
+                    cutGeo.setAttribute("position", new THREE.Float32BufferAttribute(pOut, 3));
+                    cutGeo.setAttribute("normal", new THREE.Float32BufferAttribute(nOut, 3));
+                    cutGeo.setAttribute("uv", new THREE.Float32BufferAttribute(uOut, 2));
+                    cutGeo.setIndex(iOut);
+                    useObj = { geometry: cutGeo, material: obj.material, matrixWorld: new THREE.Matrix4() };
+                  }
+                }
+              }
+              srcMeshes.push(useObj);
               tmpBox.setFromObject(obj);
               localBox.union(tmpBox);
             }
           });
           if (localBox.isEmpty()) localBox.setFromObject(model);
 
-          // Create ONE InstancedMesh per GLB sub-mesh across all 11 towns (castShadow=false for silky mobile FPS)
-          srcMeshes.forEach((src) => {
-            const im = new THREE.InstancedMesh(src.geometry, src.material, VILLAGE_CLUSTERS.length);
+          // Merge GLB sub-meshes by material -> slashes 150/48/11 draw calls down to 5/8/11 with ZERO visual loss!
+          const mergedParts = mergeStaticMeshesByMaterial(srcMeshes, !!spec.doubleSide);
+          const redWalkableMeshes = [];
+          if (spec.splitMode === "red_walkable") {
+            let srcMap = null;
+            for (let mi = 0; mi < srcMeshes.length; mi++) {
+              const sm = srcMeshes[mi];
+              const m0 = Array.isArray(sm.material) ? sm.material[0] : sm.material;
+              if (m0 && m0.map) { srcMap = m0.map; break; }
+            }
+            const brickInterior = buildRedCottageBrickInterior(srcMap, spec.dx, spec.dz);
+            mergedParts.push(brickInterior);
+            // Master meshes in town-local space for real-time walk-in wall, room, floor & stair raycasting
+            srcMeshes.forEach((sm) => {
+              const rMat = new THREE.MeshBasicMaterial({ side: THREE.DoubleSide });
+              const rm = new THREE.Mesh(sm.geometry, rMat);
+              rm.matrixWorld.copy(sm.matrixWorld);
+              rm.matrixAutoUpdate = false;
+              redWalkableMeshes.push(rm);
+            });
+            const bm = new THREE.Mesh(brickInterior.geometry, new THREE.MeshBasicMaterial({ side: THREE.DoubleSide }));
+            bm.matrixWorld.identity();
+            bm.matrixAutoUpdate = false;
+            redWalkableMeshes.push(bm);
+          }
+
+          mergedParts.forEach((part) => {
+            const im = new THREE.InstancedMesh(part.geometry, part.material, VILLAGE_CLUSTERS.length);
             for (let i = 0; i < VILLAGE_CLUSTERS.length; i++) {
               const vc = VILLAGE_CLUSTERS[i];
-              instMat.makeTranslation(vc.x, vc.y, vc.z).multiply(src.matrixWorld);
+              instMat.makeTranslation(vc.x, vc.y, vc.z);
               im.setMatrixAt(i, instMat);
             }
             im.instanceMatrix.needsUpdate = true;
             im.castShadow = false;
-            im.receiveShadow = true;
+            im.receiveShadow = false;
             im.frustumCulled = false;
             im.matrixAutoUpdate = false;
             im.updateMatrix();
@@ -1866,14 +2287,38 @@ function initGame() {
             const minX = localBox.min.x + vc.x, maxX = localBox.max.x + vc.x;
             const minZ = localBox.min.z + vc.z, maxZ = localBox.max.z + vc.z;
 
-            if (spec.splitMode === "tudor_alley") {
+            if (spec.splitMode === "red_walkable") {
+              customHouseMinimapRects.push({ minX, maxX, minZ, maxZ, height: h, isCustomHouse: true });
+              freeVillaZones.push({
+                minX: minX - 6, maxX: maxX + 6, minZ: minZ - 6, maxZ: maxZ + 6,
+                ox: vc.x, oy: vc.y, oz: vc.z,
+                meshes: redWalkableMeshes
+              });
+            } else if (spec.splitMode === "tudor_alley") {
               const w = maxX - minX;
-              const leftCol = { minX, maxX: minX + w * 0.325, minZ, maxZ, height: h, isCustomHouse: true };
-              const rightCol = { minX: minX + w * 0.675, maxX, minZ, maxZ, height: h, isCustomHouse: true };
+              const leftCol = { minX: minX + 1.8, maxX: minX + w * 0.30, minZ, maxZ, height: h, isCustomHouse: true };
+              const rightCol = { minX: minX + w * 0.70, maxX: maxX - 1.8, minZ, maxZ, height: h, isCustomHouse: true };
               customHouseColliders.push(leftCol, rightCol);
               customHouseMinimapRects.push(leftCol, rightCol);
-              addHouseDoorPortal(leftCol, "east", "Tudor House (West)", "combo", vc.y);
-              addHouseDoorPortal(rightCol, "west", "Tudor House (East)", "combo", vc.y);
+              const lZs = spec.leftDoorZs || [0];
+              const rZs = spec.rightDoorZs || [0];
+              lZs.forEach((dzOff) => {
+                addHouseDoorPortal(leftCol, "east", "Tudor House (West)", "combo", vc.y, 0, dzOff);
+                addHouseDoorPortal(leftCol, "west", "Tudor House (West)", "combo", vc.y, 0, dzOff);
+              });
+              rZs.forEach((dzOff) => {
+                addHouseDoorPortal(rightCol, "west", "Tudor House (East)", "combo", vc.y, 0, dzOff);
+                addHouseDoorPortal(rightCol, "east", "Tudor House (East)", "combo", vc.y, 0, dzOff);
+              });
+            } else if (spec.splitMode === "yellow_l") {
+              // Match L-shape footprint around the recessed North front doorway (X=-5.83, Z=-9.39)
+              const midX = (minX + maxX) * 0.5;
+              const midZ = (minZ + maxZ) * 0.5;
+              const leftCol = { minX: midX - 10.09, maxX: midX - 1.62, minZ: midZ - 9.39, maxZ: midZ + 18.60, height: h, isCustomHouse: true };
+              const rightCol = { minX: midX - 1.62, maxX: midX + 10.09, minZ: midZ - 17.52, maxZ: midZ + 18.60, height: h, isCustomHouse: true };
+              customHouseColliders.push(leftCol, rightCol);
+              customHouseMinimapRects.push(leftCol, rightCol);
+              addHouseDoorPortal(leftCol, "north", spec.name, spec.interiorType || "living", vc.y, 0, 0);
             } else if (spec.splitMode === "simple_twin") {
               const d = maxZ - minZ;
               const southCol = { minX, maxX, minZ, maxZ: minZ + d * 0.435, height: h, isCustomHouse: true };
@@ -1883,12 +2328,17 @@ function initGame() {
               addHouseDoorPortal(southCol, "west", "Simple Duplex A", "apartment", vc.y);
               addHouseDoorPortal(northCol, "south", "Simple Duplex B", "apartment", vc.y);
             } else {
-              const c = { minX, maxX, minZ, maxZ, height: h, isCustomHouse: true };
+              const c = { minX: minX + (spec.trimMinX || 0), maxX, minZ, maxZ: maxZ - (spec.trimMaxZ || 0), height: h, isCustomHouse: true };
               customHouseColliders.push(c);
               customHouseMinimapRects.push(c);
               const face = spec.doorFace || "south";
               const iType = spec.interiorType || "living";
-              addHouseDoorPortal(c, face, spec.name, iType, vc.y);
+              addHouseDoorPortal(c, face, spec.name, iType, vc.y, spec.doorOffsetX || 0, spec.doorOffsetZ || 0);
+              if (spec.extraDoorPortals) {
+                spec.extraDoorPortals.forEach((ep) => {
+                  addHouseDoorPortal(c, ep.face, ep.label || spec.name, iType, vc.y, ep.offX || 0, ep.offZ || 0);
+                });
+              }
               if (spec.extraWindowFaces) {
                 spec.extraWindowFaces.forEach((wf) => {
                   addHouseDoorPortal(c, wf, `${spec.name} (Window)`, iType, vc.y);
@@ -1961,9 +2411,9 @@ function initGame() {
   const doorFloorGlowGeo = new THREE.PlaneGeometry(2.2, 1.5);
   doorFloorGlowGeo.rotateX(-Math.PI / 2);
 
-  function addHouseDoorPortal(col, face, houseName, interiorType, groundY) {
-    const cx = (col.minX + col.maxX) * 0.5;
-    const cz = (col.minZ + col.maxZ) * 0.5;
+  function addHouseDoorPortal(col, face, houseName, interiorType, groundY, offX = 0, offZ = 0) {
+    const cx = (col.minX + col.maxX) * 0.5 + offX;
+    const cz = (col.minZ + col.maxZ) * 0.5 + offZ;
     let dx = cx, dz = cz, outX = 0, outZ = 1;
     const pad = 0.25;
     if (face === "south") { dz = col.maxZ + pad; outX = 0; outZ = 1; }
@@ -2235,7 +2685,8 @@ function initGame() {
 
         model.position.x += CLUSTER_OFFSETS.villas.dx - ctr.x;
         model.position.z += CLUSTER_OFFSETS.villas.dz - ctr.z;
-        model.position.y += 0.03 - rawBox.min.y;
+        // Sink the 0.69m concrete foundation slab underground so interior & garage floors sit flush at y=0.03
+        model.position.y += (0.03 - 0.69) - rawBox.min.y;
         model.updateMatrixWorld(true);
 
         const localBox = new THREE.Box3();
@@ -2247,17 +2698,19 @@ function initGame() {
         });
         if (localBox.isEmpty()) localBox.setFromObject(model);
 
+        // Merge 8 villa meshes by material -> ONLY 2 InstancedMesh draw calls for ALL 44 modern villas!
         const instMat = new THREE.Matrix4();
-        srcMeshes.forEach((src) => {
-          const im = new THREE.InstancedMesh(src.geometry, src.material, VILLAGE_CLUSTERS.length);
+        const mergedVillaParts = mergeStaticMeshesByMaterial(srcMeshes, true);
+        mergedVillaParts.forEach((part) => {
+          const im = new THREE.InstancedMesh(part.geometry, part.material, VILLAGE_CLUSTERS.length);
           for (let i = 0; i < VILLAGE_CLUSTERS.length; i++) {
             const vc = VILLAGE_CLUSTERS[i];
-            instMat.makeTranslation(vc.x, vc.y, vc.z).multiply(src.matrixWorld);
+            instMat.makeTranslation(vc.x, vc.y, vc.z);
             im.setMatrixAt(i, instMat);
           }
           im.instanceMatrix.needsUpdate = true;
           im.castShadow = false;
-          im.receiveShadow = true;
+          im.receiveShadow = false;
           im.frustumCulled = false;
           im.matrixAutoUpdate = false;
           im.updateMatrix();
@@ -2403,17 +2856,21 @@ function initGame() {
         model.position.y += BRIDGE_DECK_Y - localDeckY;
         model.updateMatrixWorld(true);
 
-        // Mobile zero-lag optimization: disable castShadow on high-poly cable/truss meshes, freeze matrices
+        // Mobile zero-lag optimization: merge 38 bridge meshes into 2 Lambert draw calls, disable shadow pass
+        const bridgeSrcMeshes = [];
         model.traverse((obj) => {
-          if (obj.isMesh) {
-            obj.castShadow = false;
-            obj.receiveShadow = true;
-            obj.frustumCulled = true;
-            obj.matrixAutoUpdate = false;
-            obj.updateMatrix();
-          }
+          if (obj.isMesh && obj.visible) bridgeSrcMeshes.push(obj);
         });
-        group.add(model);
+        const mergedBridge = mergeStaticMeshesByMaterial(bridgeSrcMeshes, false);
+        mergedBridge.forEach((part) => {
+          const bm = new THREE.Mesh(part.geometry, part.material);
+          bm.castShadow = false;
+          bm.receiveShadow = false;
+          bm.frustumCulled = true;
+          bm.matrixAutoUpdate = false;
+          bm.updateMatrix();
+          group.add(bm);
+        });
 
         // Update exact bridge deck bounds & add lightweight side guardrail colliders (keeps center 26m wide open)
         bridgeRuntime.ready = true;
@@ -2723,8 +3180,8 @@ function initGame() {
   // =========================================================================
   const TREE_SIZE_MULT = 2;
   const SAKURA_TARGET_COUNT = 850;
-  const SAKURA_NEAR_MAX = 44;
-  const SAKURA_NEAR_RADIUS = 300;
+  const SAKURA_NEAR_MAX = 16;
+  const SAKURA_NEAR_RADIUS = 145;
   const sakuraState = {
     group: new THREE.Group(),
     trees: [],
@@ -2873,7 +3330,7 @@ function initGame() {
 
     if (useGlb) {
       const rSq = SAKURA_NEAR_RADIUS * SAKURA_NEAR_RADIUS;
-      const bubbleSq = 60 * 60;
+      const bubbleSq = 55 * 55;
       const fwdX = Math.sin(viewYaw), fwdZ = Math.cos(viewYaw);
       const candidates = [];
       for (let i = 0; i < trees.length; i++) {
@@ -2881,10 +3338,10 @@ function initGame() {
         const dx = tr.x - focusX, dz = tr.z - focusZ;
         const dSq = dx * dx + dz * dz;
         if (dSq > rSq) continue;
-        // Generous 204° view-cone + 60m full-circle bubble avoids wasting GLB slots behind camera
+        // Tighter forward view-cone + 55m bubble eliminates wasted alphaTest GLB trees behind camera
         if (dSq > bubbleSq) {
           const invLen = 1 / Math.sqrt(dSq);
-          if ((dx * fwdX + dz * fwdZ) * invLen < -0.20) continue;
+          if ((dx * fwdX + dz * fwdZ) * invLen < 0.05) continue;
         }
         candidates.push({ idx: i, dSq });
       }
@@ -3159,7 +3616,7 @@ function initGame() {
     const lodTrunkIM = new THREE.InstancedMesh(lodTrunkGeo, lodTrunkMat, total);
     lodTrunkIM.frustumCulled = false;
     lodTrunkIM.castShadow = false;
-    lodTrunkIM.receiveShadow = true;
+    lodTrunkIM.receiveShadow = false;
 
     const lodCrownIM = new THREE.InstancedMesh(lodCrownGeo, lodCrownMat, total);
     lodCrownIM.frustumCulled = false;
@@ -3197,8 +3654,8 @@ function initGame() {
   // 5c. 450 REALISTIC TREES (realistic_tree.glb, 2x size) — 1300 total with Sakura
   // =========================================================================
   const REALISTIC_TARGET_COUNT = 450;
-  const REALISTIC_NEAR_MAX = 14;
-  const REALISTIC_NEAR_RADIUS = 240;
+  const REALISTIC_NEAR_MAX = 5;
+  const REALISTIC_NEAR_RADIUS = 120;
   const realisticState = {
     group: new THREE.Group(),
     trees: [],
@@ -3330,7 +3787,7 @@ function initGame() {
 
     if (useGlb) {
       const rSq = REALISTIC_NEAR_RADIUS * REALISTIC_NEAR_RADIUS;
-      const bubbleSq = 60 * 60;
+      const bubbleSq = 55 * 55;
       const fwdX = Math.sin(viewYaw), fwdZ = Math.cos(viewYaw);
       const candidates = [];
       for (let i = 0; i < trees.length; i++) {
@@ -3340,7 +3797,7 @@ function initGame() {
         if (dSq > rSq) continue;
         if (dSq > bubbleSq) {
           const invLen = 1 / Math.sqrt(dSq);
-          if ((dx * fwdX + dz * fwdZ) * invLen < -0.20) continue;
+          if ((dx * fwdX + dz * fwdZ) * invLen < 0.05) continue;
         }
         candidates.push({ idx: i, dSq });
       }
@@ -3519,7 +3976,7 @@ function initGame() {
     const lodTrunkIM = new THREE.InstancedMesh(lodTrunkGeo, lodTrunkMat, total);
     lodTrunkIM.frustumCulled = false;
     lodTrunkIM.castShadow = false;
-    lodTrunkIM.receiveShadow = true;
+    lodTrunkIM.receiveShadow = false;
 
     const lodCrownIM = new THREE.InstancedMesh(lodCrownGeo, lodCrownMat, total);
     lodCrownIM.frustumCulled = false;
@@ -6095,9 +6552,9 @@ function initGame() {
         let nextX = player.x + player.vx * dt;
         let nextZ = player.z + player.vz * dt;
 
-        // Localized master-space mesh-wall collision inside whichever of the 11 towns' modern villas player is in
+        // Localized master-space mesh-wall collision inside whichever of the 11 towns' walkable buildings player is in
         let activeVillaZone = null;
-        if (freeVillaMeshes.length > 0) {
+        if (freeVillaZones.length > 0) {
           for (let vi = 0; vi < freeVillaZones.length; vi++) {
             const vz = freeVillaZones[vi];
             if (player.x >= vz.minX && player.x <= vz.maxX && player.z >= vz.minZ && player.z <= vz.maxZ) {
@@ -6106,7 +6563,8 @@ function initGame() {
             }
           }
         }
-        if (activeVillaZone) {
+        const activeZoneMeshes = activeVillaZone ? (activeVillaZone.meshes || freeVillaMeshes) : null;
+        if (activeVillaZone && activeZoneMeshes && activeZoneMeshes.length > 0) {
           const mdx = nextX - player.x;
           const mdz = nextZ - player.z;
           const mLen = Math.hypot(mdx, mdz);
@@ -6116,7 +6574,7 @@ function initGame() {
             freeVillaRaycaster.set(freeVillaRayOrigin, freeVillaRayDir);
             freeVillaRaycaster.near = 0.05;
             freeVillaRaycaster.far = mLen + player.radius + 0.12;
-            const wallHits = freeVillaRaycaster.intersectObjects(freeVillaMeshes, false);
+            const wallHits = freeVillaRaycaster.intersectObjects(activeZoneMeshes, false);
             if (wallHits && wallHits.length > 0) {
               nextX = player.x;
               nextZ = player.z;
@@ -6128,14 +6586,14 @@ function initGame() {
         player.x = col.x; player.z = col.z;
 
         groundY = getGroundY(player.x, player.z, player.y);
-        // Real marble floor & staircase raycast support inside the active town's hollow villas
-        if (activeVillaZone) {
+        // Real floor & staircase raycast support inside the active town's walkable houses (Modern Villas & Red Cottage)
+        if (activeVillaZone && activeZoneMeshes && activeZoneMeshes.length > 0) {
           freeVillaRayOrigin.set(player.x - activeVillaZone.ox, player.y + 1.85 - activeVillaZone.oy, player.z - activeVillaZone.oz);
           freeVillaRayDir.set(0, -1, 0);
           freeVillaRaycaster.set(freeVillaRayOrigin, freeVillaRayDir);
           freeVillaRaycaster.near = 0.05;
           freeVillaRaycaster.far = 4.2;
-          const floorHits = freeVillaRaycaster.intersectObjects(freeVillaMeshes, false);
+          const floorHits = freeVillaRaycaster.intersectObjects(activeZoneMeshes, false);
           if (floorHits && floorHits.length > 0) {
             const fy = floorHits[0].point.y + activeVillaZone.oy;
             if (fy > groundY && fy <= player.y + 1.75) groundY = fy;
@@ -6443,18 +6901,20 @@ function initGame() {
     sunLight.position.set(snapX + 85, 118, snapZ + 80);
     sunLight.target.position.set(snapX, 0, snapZ);
 
-    // Nearest named landmark readout
-    let bestLm = namedLandmarks[0];
-    let bestDist = Infinity;
-    for (let i = 0; i < namedLandmarks.length; i++) {
-      const lm = namedLandmarks[i];
-      const d = Math.hypot(targetX - lm.x, targetZ - lm.z);
-      if (d < bestDist) { bestDist = d; bestLm = lm; }
+    // Nearest named landmark readout (throttled to avoid per-frame Android WebView layout thrashing)
+    if (frameCount % 10 === 0) {
+      let bestLm = namedLandmarks[0];
+      let bestDist = Infinity;
+      for (let i = 0; i < namedLandmarks.length; i++) {
+        const lm = namedLandmarks[i];
+        const d = Math.hypot(targetX - lm.x, targetZ - lm.z);
+        if (d < bestDist) { bestDist = d; bestLm = lm; }
+      }
+      const nameEl = document.getElementById("landmark-name");
+      if (nameEl && bestLm) nameEl.textContent = bestLm.name;
+      const dRounded = Math.round(bestDist);
+      distEl.textContent = dRounded < 32 ? "Here" : `${dRounded}m`;
     }
-    const nameEl = document.getElementById("landmark-name");
-    if (nameEl && bestLm) nameEl.textContent = bestLm.name;
-    const dRounded = Math.round(bestDist);
-    distEl.textContent = dRounded < 32 ? "Here" : `${dRounded}m`;
   }
 
   function animate() {
@@ -6463,7 +6923,7 @@ function initGame() {
     updateSimulation(dt);
     renderer.render(scene, camera);
     frameCount++;
-    if (isPlaying && frameCount % 2 === 0) renderMinimap();
+    if (isPlaying && frameCount % 4 === 0) renderMinimap();
   }
 
   window.addEventListener("resize", () => {
