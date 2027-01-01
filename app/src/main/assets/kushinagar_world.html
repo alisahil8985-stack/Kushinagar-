@@ -454,6 +454,25 @@
     border-color: #fff5d0;
     box-shadow: 0 0 18px rgba(245, 183, 39, 0.65);
   }
+  #btn-door {
+    width: 60px;
+    height: 60px;
+    right: 84px;
+    bottom: 84px;
+    opacity: 0;
+    pointer-events: none;
+    transition: opacity 0.2s ease, transform 0.1s ease;
+  }
+  #btn-door.visible {
+    opacity: 1;
+    pointer-events: auto;
+  }
+  #btn-door.highlight {
+    background: rgba(245, 183, 39, 0.94);
+    color: #152219;
+    border-color: #fff5d0;
+    box-shadow: 0 0 18px rgba(245, 183, 39, 0.68);
+  }
   #btn-jump.sky-cta {
     width: 78px;
     height: 78px;
@@ -688,6 +707,10 @@
     </div>
   </div>
   <div id="action-pad">
+    <button id="btn-door" class="touch-btn" type="button" aria-label="Enter or exit house">
+      <svg viewBox="0 0 24 24"><path d="M19 19V5a2 2 0 0 0-2-2H7a2 2 0 0 0-2 2v14H3v2h18v-2h-2zm-4-6h-2v-2h2v2z"/></svg>
+      <span id="btn-door-label">ENTER</span>
+    </button>
     <button id="btn-car" class="touch-btn" type="button" aria-label="Enter or exit car">
       <svg viewBox="0 0 24 24"><path d="M5 11l1.5-4.5A2 2 0 0 1 8.4 5h7.2a2 2 0 0 1 1.9 1.5L19 11h1a1 1 0 0 1 1 1v6a1 1 0 0 1-1 1h-1a1 1 0 0 1-1-1v-1H6v1a1 1 0 0 1-1 1H4a1 1 0 0 1-1-1v-6a1 1 0 0 1 1-1h1zm2.2-1h9.6l-1-3H8.2l-1 3zM7.5 15a1.5 1.5 0 1 0 0-3 1.5 1.5 0 0 0 0 3zm9 0a1.5 1.5 0 1 0 0-3 1.5 1.5 0 0 0 0 3z"/></svg>
       <span id="btn-car-label">CAR</span>
@@ -791,6 +814,31 @@ function initGame() {
   const VILLAGE_HALF_W = 76;
   const VILLAGE_HALF_D = 60;
   const VILLAGE_SLOPE = 22;
+  // Additional 4 free low-poly houses terrace directly south of the 7-house village (0 road overlap)
+  const FREE_HOUSES_POS = { x: -85, z: 372 };
+  const FREE_HOUSES_Y = 2.0;
+  const FREE_HOUSES_HALF_W = 54;
+  const FREE_HOUSES_HALF_D = 42;
+  const FREE_HOUSES_SLOPE = 18;
+  // Iconic Manhattan Bridge spanning North-South across the scenic East valley/river (0 road overlap)
+  const BRIDGE_POS = { x: 280, z: 370 };
+  const BRIDGE_SCALE = 42;
+  const BRIDGE_DECK_Y = 10.0;
+  const BRIDGE_HALF_L = 148;
+  const BRIDGE_DECK_HALF_W = 14.2;
+  const BRIDGE_RAMP_LEN = 58;
+  const BRIDGE_WATER_Y = -4.5;
+  const BRIDGE_RIVER_HALF_W = 64;
+  const BRIDGE_RIVER_HALF_L = 112;
+  const bridgeRuntime = {
+    ready: false,
+    deckY: BRIDGE_DECK_Y,
+    minX: BRIDGE_POS.x - BRIDGE_DECK_HALF_W,
+    maxX: BRIDGE_POS.x + BRIDGE_DECK_HALF_W,
+    minZ: BRIDGE_POS.z - BRIDGE_HALF_L,
+    maxZ: BRIDGE_POS.z + BRIDGE_HALF_L,
+    minimapRect: null
+  };
 
   const ERANGEL_PEAKS = [
     { x: 1160, z: -1020, h: 94, r: 340 }, // NE Stalber-style mountain
@@ -852,6 +900,51 @@ function initGame() {
       const vu = vDist / VILLAGE_SLOPE;
       const vs = 1 - (vu * vu * (3 - 2 * vu));
       h = lerp(h, VILLAGE_Y, vs);
+    }
+
+    // 2c. Flat terrace for the 4 free low-poly houses (low-poly_houses_free.glb) directly south of village
+    const fOutX = Math.max(0, Math.abs(x - FREE_HOUSES_POS.x) - FREE_HOUSES_HALF_W);
+    const fOutZ = Math.max(0, Math.abs(z - FREE_HOUSES_POS.z) - FREE_HOUSES_HALF_D);
+    const fDist = Math.hypot(fOutX, fOutZ);
+    if (fDist <= 0) return FREE_HOUSES_Y;
+    if (fDist < FREE_HOUSES_SLOPE) {
+      const fu = fDist / FREE_HOUSES_SLOPE;
+      const fs = 1 - (fu * fu * (3 - 2 * fu));
+      h = lerp(h, FREE_HOUSES_Y, fs);
+    }
+
+    // 2d. Scenic river channel under Manhattan Bridge + smooth approach abutments at both ends
+    const brDx = Math.abs(x - BRIDGE_POS.x);
+    const brDz = Math.abs(z - BRIDGE_POS.z);
+    if (brDx < BRIDGE_RIVER_HALF_W + 40 && brDz < BRIDGE_HALF_L + BRIDGE_RAMP_LEN + 42) {
+      // River basin carved under the central span so shimmering water flows beneath the towers
+      const rvOutX = Math.max(0, brDx - (BRIDGE_RIVER_HALF_W - 14));
+      const rvOutZ = Math.max(0, brDz - (BRIDGE_RIVER_HALF_L - 22));
+      const rvDist = Math.hypot(rvOutX, rvOutZ);
+      if (rvDist < 42) {
+        const ru = rvDist / 42;
+        const rs = 1 - (ru * ru * (3 - 2 * ru));
+        h = lerp(h, -16.0, rs);
+      }
+      // Smooth North & South approach abutments sloping cleanly from BRIDGE_DECK_Y down to terrain
+      const endStart = BRIDGE_HALF_L - 4;
+      const endPeak = BRIDGE_HALF_L + 10;
+      const endOuter = BRIDGE_HALF_L + BRIDGE_RAMP_LEN + 26;
+      if (brDx < BRIDGE_DECK_HALF_W + 24 && brDz >= endStart && brDz <= endOuter) {
+        const latT = brDx <= BRIDGE_DECK_HALF_W + 4
+          ? 1
+          : 1 - clamp((brDx - (BRIDGE_DECK_HALF_W + 4)) / 20, 0, 1);
+        const latS = latT * latT * (3 - 2 * latT);
+        let longS = 0;
+        if (brDz <= endPeak) {
+          longS = clamp((brDz - endStart) / (endPeak - endStart), 0, 1);
+        } else {
+          const dt = clamp((brDz - endPeak) / (endOuter - endPeak), 0, 1);
+          longS = 1 - (dt * dt * (3 - 2 * dt));
+        }
+        const abutmentY = lerp(BRIDGE_DECK_Y - 0.15, h, brDz > endPeak ? clamp((brDz - endPeak) / (BRIDGE_RAMP_LEN + 10), 0, 1) : 0);
+        h = lerp(h, abutmentY, latS * longS);
+      }
     }
 
     // 3. Organic island coastline drop into deep teal ocean (ocean y = -22.0m so dry dirt valleys stay dry)
@@ -1216,7 +1309,7 @@ function initGame() {
     return y11 + (1 - u) * (y01 - y11) + (1 - v) * (y10 - y11);
   }
 
-  function getGroundY(x, z) {
+  function getGroundY(x, z, refY) {
     let y = getTerrainMeshY(x, z);
     // Keep feet/wheels above Ekana Stadium radial grassy hill (+0.02m)
     const dTemple = Math.hypot(x - TEMPLE_POS.x, z - TEMPLE_POS.z);
@@ -1228,6 +1321,22 @@ function initGame() {
     if (Math.abs(x - TEMPLE_POS.x) <= RAMP_HALF_W && z >= RAMP_Z_END && z <= RAMP_Z_START) {
       const rampY = getTerrainHeight(TEMPLE_POS.x, z) + 0.085;
       if (rampY > y) y = rampY;
+    }
+    // Manhattan Bridge deck & approach ramps (walkable/drivable on top, swimmable river below!)
+    const brDx = Math.abs(x - BRIDGE_POS.x);
+    if (brDx <= BRIDGE_DECK_HALF_W + 0.6) {
+      const brDz = Math.abs(z - BRIDGE_POS.z);
+      const deckY = bridgeRuntime.deckY;
+      if (brDz <= BRIDGE_HALF_L) {
+        const allowDeck = refY === undefined || refY >= deckY - 5.5;
+        if (allowDeck && deckY > y) y = deckY;
+      } else if (brDz <= BRIDGE_HALF_L + BRIDGE_RAMP_LEN) {
+        const t = (brDz - BRIDGE_HALF_L) / BRIDGE_RAMP_LEN;
+        const s = t * t * (3 - 2 * t);
+        const rampEndY = getTerrainMeshY(x, BRIDGE_POS.z + Math.sign(z - BRIDGE_POS.z) * (BRIDGE_HALF_L + BRIDGE_RAMP_LEN));
+        const rampY = lerp(deckY, rampEndY, s) + 0.08;
+        if (rampY > y && (refY === undefined || refY >= rampY - 5.5)) y = rampY;
+      }
     }
     return y;
   }
@@ -1633,7 +1742,8 @@ function initGame() {
         targetHeight: 12.6, // ~30.0m x 12.6m x 16.9m (wide village manor)
         tx: VILLAGE_POS.x - 54,
         tz: VILLAGE_POS.z + 28,
-        splitMode: "single"
+        splitMode: "single",
+        interiorType: "combo"
       }
     ];
 
@@ -1724,16 +1834,23 @@ function initGame() {
             const rightCol = { minX: minX + w * 0.675, maxX, minZ, maxZ, height: h, isCustomHouse: true };
             customHouseColliders.push(leftCol, rightCol);
             customHouseMinimapRects.push(leftCol, rightCol);
+            addHouseDoorPortal(leftCol, "east", "Tudor House (West)", "combo", VILLAGE_Y);
+            addHouseDoorPortal(rightCol, "west", "Tudor House (East)", "combo", VILLAGE_Y);
           } else if (spec.splitMode === "simple_twin") {
             const d = maxZ - minZ;
             const southCol = { minX, maxX, minZ, maxZ: minZ + d * 0.435, height: h, isCustomHouse: true };
             const northCol = { minX, maxX, minZ: minZ + d * 0.565, maxZ, height: h, isCustomHouse: true };
             customHouseColliders.push(southCol, northCol);
             customHouseMinimapRects.push(southCol, northCol);
+            addHouseDoorPortal(southCol, "west", "Simple Duplex A", "apartment", VILLAGE_Y);
+            addHouseDoorPortal(northCol, "south", "Simple Duplex B", "apartment", VILLAGE_Y);
           } else {
             const c = { minX, maxX, minZ, maxZ, height: h, isCustomHouse: true };
             customHouseColliders.push(c);
             customHouseMinimapRects.push(c);
+            const face = spec.tz < VILLAGE_POS.z ? "south" : "north";
+            const iType = spec.interiorType || "living";
+            addHouseDoorPortal(c, face, spec.name, iType, VILLAGE_Y);
           }
 
           refreshColliders();
@@ -1749,7 +1866,603 @@ function initGame() {
       );
     });
   }
+
+  // =========================================================================
+  // 4b-i. OPEN DOORS, OPEN WINDOWS & ZERO-LAG INTERIOR POCKET SYSTEM
+  // Shares 1x low_poly_living_room.glb + 1x soviet_apartment_interior_-_low_poly.glb
+  // across all 11 houses (visible=false outdoors -> 0 FPS cost on the island!)
+  // =========================================================================
+  const INTERIOR_ORIGIN = { x: 2400, y: 180, z: 2400 };
+  const houseDoors = [];
+  const interiorState = {
+    active: false,
+    house: null,
+    nearDoor: null,
+    cooldown: 0,
+    root: new THREE.Group(),
+    livingGroup: new THREE.Group(),
+    aptGroup: new THREE.Group(),
+    comboLivingGroup: new THREE.Group(),
+    exitMarker: new THREE.Group(),
+    light: null,
+    bounds: { minX: 2394, maxX: 2406, minZ: 2394, maxZ: 2406, floorY: 180, ceilY: 186, exitX: 2400, exitZ: 2405 },
+    boundsMap: {
+      living: { minX: 2395.5, maxX: 2404.5, minZ: 2395.5, maxZ: 2404.5, floorY: 180, ceilY: 185.6, exitX: 2400, exitZ: 2404.0 },
+      apartment: { minX: 2390.2, maxX: 2409.8, minZ: 2395.6, maxZ: 2404.4, floorY: 180, ceilY: 183.7, exitX: 2400, exitZ: 2403.9 },
+      combo: { minX: 2390.2, maxX: 2409.8, minZ: 2395.6, maxZ: 2404.4, floorY: 180, ceilY: 183.7, exitX: 2400, exitZ: 2403.9 }
+    },
+    livingLoaded: false,
+    aptLoaded: false
+  };
+  interiorState.root.position.set(0, 0, 0);
+  interiorState.root.visible = false;
+  scene.add(interiorState.root);
+  interiorState.root.add(interiorState.livingGroup);
+  interiorState.root.add(interiorState.aptGroup);
+  interiorState.root.add(interiorState.comboLivingGroup);
+  interiorState.root.add(interiorState.exitMarker);
+
+  // Shared exterior doorway / open-window shutter geometries & materials (tiny draw cost!)
+  const doorPortalGroup = new THREE.Group();
+  scene.add(doorPortalGroup);
+  const doorWoodMat = new THREE.MeshLambertMaterial({ color: lc(0x5c3c24) });
+  const doorVoidMat = new THREE.MeshBasicMaterial({ color: lc(0x1b1510) });
+  const doorGlowMat = new THREE.MeshBasicMaterial({ color: lc(0xf6c445), transparent: true, opacity: 0.42, side: THREE.DoubleSide });
+  const shutterMat = new THREE.MeshLambertMaterial({ color: lc(0x6e472b) });
+  const doorFramePillarGeo = new THREE.BoxGeometry(0.26, 2.75, 0.28);
+  const doorFrameTopGeo = new THREE.BoxGeometry(2.35, 0.28, 0.30);
+  const doorVoidGeo = new THREE.PlaneGeometry(1.86, 2.60);
+  const doorFloorGlowGeo = new THREE.PlaneGeometry(2.2, 1.5);
+  doorFloorGlowGeo.rotateX(-Math.PI / 2);
+  const winVoidGeo = new THREE.PlaneGeometry(1.35, 1.18);
+  const winShutterGeo = new THREE.BoxGeometry(0.42, 1.24, 0.10);
+
+  function addHouseDoorPortal(col, face, houseName, interiorType, groundY) {
+    const cx = (col.minX + col.maxX) * 0.5;
+    const cz = (col.minZ + col.maxZ) * 0.5;
+    let dx = cx, dz = cz, yaw = 0, outX = 0, outZ = 1;
+    const pad = 0.22;
+    if (face === "south") { dz = col.maxZ + pad; yaw = 0; outX = 0; outZ = 1; }
+    else if (face === "north") { dz = col.minZ - pad; yaw = Math.PI; outX = 0; outZ = -1; }
+    else if (face === "east") { dx = col.maxX + pad; yaw = Math.PI / 2; outX = 1; outZ = 0; }
+    else if (face === "west") { dx = col.minX - pad; yaw = -Math.PI / 2; outX = -1; outZ = 0; }
+
+    const g = new THREE.Group();
+    g.position.set(dx, groundY + 0.03, dz);
+    g.rotation.y = yaw;
+
+    // Open doorway void + wooden frame + ajar door leaf
+    const voidM = new THREE.Mesh(doorVoidGeo, doorVoidMat);
+    voidM.position.set(0, 1.32, 0.02);
+    const leftP = new THREE.Mesh(doorFramePillarGeo, doorWoodMat);
+    leftP.position.set(-1.05, 1.375, 0.10);
+    const rightP = new THREE.Mesh(doorFramePillarGeo, doorWoodMat);
+    rightP.position.set(1.05, 1.375, 0.10);
+    const topP = new THREE.Mesh(doorFrameTopGeo, doorWoodMat);
+    topP.position.set(0, 2.75, 0.10);
+    const openLeaf = new THREE.Mesh(new THREE.BoxGeometry(1.15, 2.55, 0.10), doorWoodMat);
+    openLeaf.position.set(-1.42, 1.28, 0.56);
+    openLeaf.rotation.y = -Math.PI * 0.36; // swung wide open!
+    const threshold = new THREE.Mesh(doorFloorGlowGeo, doorGlowMat);
+    threshold.position.set(0, 0.03, 0.85);
+    threshold.renderOrder = 4;
+    g.add(voidM, leftP, rightP, topP, openLeaf, threshold);
+
+    // Flanking open window openings with shutters swung wide open on every house front
+    const span = (face === "east" || face === "west") ? (col.maxZ - col.minZ) : (col.maxX - col.minX);
+    if (span >= 8.5) {
+      [-2.85, 2.85].forEach((ox) => {
+        const wVoid = new THREE.Mesh(winVoidGeo, doorVoidMat);
+        wVoid.position.set(ox, 2.05, 0.03);
+        const sL = new THREE.Mesh(winShutterGeo, shutterMat);
+        sL.position.set(ox - 0.84, 2.05, 0.22);
+        sL.rotation.y = -0.65;
+        const sR = new THREE.Mesh(winShutterGeo, shutterMat);
+        sR.position.set(ox + 0.84, 2.05, 0.22);
+        sR.rotation.y = 0.65;
+        g.add(wVoid, sL, sR);
+      });
+    }
+
+    g.traverse((obj) => {
+      if (obj.isMesh) {
+        obj.castShadow = false;
+        obj.receiveShadow = false;
+        obj.matrixAutoUpdate = false;
+        obj.updateMatrix();
+      }
+    });
+    g.matrixAutoUpdate = false;
+    g.updateMatrix();
+    doorPortalGroup.add(g);
+
+    houseDoors.push({
+      name: houseName,
+      interiorType: interiorType || "living",
+      x: dx + outX * 1.1,
+      z: dz + outZ * 1.1,
+      exitX: dx + outX * 2.9,
+      exitZ: dz + outZ * 2.9,
+      exitY: groundY + 0.04,
+      exitYaw: Math.atan2(outX, outZ)
+    });
+  }
+
+  function buildInteriorPocket() {
+    // Cozy warm interior lighting (only active when interiorState.root.visible is true!)
+    const warmLight = new THREE.PointLight(0xffe9c2, 1.35, 34, 1.2);
+    warmLight.position.set(INTERIOR_ORIGIN.x, INTERIOR_ORIGIN.y + 4.4, INTERIOR_ORIGIN.z);
+    interiorState.root.add(warmLight);
+    interiorState.light = warmLight;
+
+    // Bright daylight floor glow + open Exit Doorway frame inside the room
+    const exLeft = new THREE.Mesh(doorFramePillarGeo, doorWoodMat);
+    exLeft.position.set(-1.05, 1.375, 0);
+    const exRight = new THREE.Mesh(doorFramePillarGeo, doorWoodMat);
+    exRight.position.set(1.05, 1.375, 0);
+    const exTop = new THREE.Mesh(doorFrameTopGeo, doorWoodMat);
+    exTop.position.set(0, 2.75, 0);
+    const exLight = new THREE.Mesh(new THREE.PlaneGeometry(1.92, 2.62), new THREE.MeshBasicMaterial({
+      color: lc(0xd8f1ff), transparent: true, opacity: 0.72, side: THREE.DoubleSide
+    }));
+    exLight.position.set(0, 1.32, 0.04);
+    const exPad = new THREE.Mesh(doorFloorGlowGeo, doorGlowMat);
+    exPad.position.set(0, 0.05, -0.78);
+    interiorState.exitMarker.add(exLeft, exRight, exTop, exLight, exPad);
+
+    if (!THREE.GLTFLoader) return;
+    const loader = new THREE.GLTFLoader();
+
+    // 1. low_poly_living_room.glb (916 KB, 1 mesh, 1 mat — loaded ONCE!)
+    loader.load(
+      "./low_poly_living_room.glb",
+      (gltf) => {
+        const model = gltf.scene;
+        model.position.set(0, 0, 0);
+        model.rotation.set(0, 0, 0);
+        // Raw size is 400 x 244.6 x 400 -> scale 0.026 gives ~10.4m x 6.36m x 10.4m cozy room!
+        model.scale.setScalar(0.026);
+        model.updateMatrixWorld(true);
+        const box = new THREE.Box3().setFromObject(model);
+        const ctr = new THREE.Vector3();
+        box.getCenter(ctr);
+        model.position.x += INTERIOR_ORIGIN.x - ctr.x;
+        model.position.z += INTERIOR_ORIGIN.z - ctr.z;
+        model.position.y += INTERIOR_ORIGIN.y - box.min.y;
+        model.traverse((obj) => {
+          if (obj.isMesh) {
+            obj.castShadow = false;
+            obj.receiveShadow = true;
+            obj.matrixAutoUpdate = false;
+            obj.updateMatrix();
+          }
+        });
+        interiorState.livingGroup.add(model);
+
+        const finalB = new THREE.Box3().setFromObject(model);
+        interiorState.boundsMap.living = {
+          minX: finalB.min.x + 0.85,
+          maxX: finalB.max.x - 0.85,
+          minZ: finalB.min.z + 0.85,
+          maxZ: finalB.max.z - 0.85,
+          floorY: INTERIOR_ORIGIN.y + 0.04,
+          ceilY: finalB.max.y - 0.45,
+          exitX: INTERIOR_ORIGIN.x,
+          exitZ: finalB.max.z - 1.15
+        };
+
+        // Cloned living room centerpiece scaled down cleanly for 'combo' spacious houses (shares geometry & material -> ZERO extra VRAM!)
+        const comboCopy = model.clone(true);
+        comboCopy.scale.setScalar(0.026 * 0.56);
+        comboCopy.updateMatrixWorld(true);
+        const cb = new THREE.Box3().setFromObject(comboCopy);
+        const cc = new THREE.Vector3();
+        cb.getCenter(cc);
+        comboCopy.position.x += (INTERIOR_ORIGIN.x - 1.6) - cc.x;
+        comboCopy.position.z += INTERIOR_ORIGIN.z - cc.z;
+        comboCopy.position.y += (INTERIOR_ORIGIN.y + 0.06) - cb.min.y;
+        interiorState.comboLivingGroup.add(comboCopy);
+
+        interiorState.livingLoaded = true;
+      },
+      undefined,
+      () => console.warn("Could not load low_poly_living_room.glb")
+    );
+
+    // 2. soviet_apartment_interior_-_low_poly.glb (1.8 MB, ONLY 347 tris! — loaded ONCE!)
+    loader.load(
+      "./soviet_apartment_interior_-_low_poly.glb",
+      (gltf) => {
+        const model = gltf.scene;
+        model.position.set(0, 0, 0);
+        model.rotation.set(0, 0, 0);
+        // Raw size is ~22.7 x 3.62 x 9.68 -> scale 1.0 is true human scale!
+        model.scale.setScalar(1.0);
+        model.updateMatrixWorld(true);
+        const box = new THREE.Box3().setFromObject(model);
+        const ctr = new THREE.Vector3();
+        box.getCenter(ctr);
+        model.position.x += INTERIOR_ORIGIN.x - ctr.x;
+        model.position.z += INTERIOR_ORIGIN.z - ctr.z;
+        // Align WoodenFloor (raw y=0.424) right onto INTERIOR_ORIGIN.y
+        model.position.y += INTERIOR_ORIGIN.y - (box.min.y + 0.62);
+        model.traverse((obj) => {
+          if (obj.isMesh) {
+            obj.castShadow = false;
+            obj.receiveShadow = true;
+            obj.matrixAutoUpdate = false;
+            obj.updateMatrix();
+          }
+        });
+        interiorState.aptGroup.add(model);
+
+        const finalB = new THREE.Box3().setFromObject(model);
+        const aptBounds = {
+          minX: finalB.min.x + 0.9,
+          maxX: finalB.max.x - 0.9,
+          minZ: finalB.min.z + 0.9,
+          maxZ: finalB.max.z - 0.9,
+          floorY: INTERIOR_ORIGIN.y + 0.04,
+          ceilY: finalB.max.y - 0.35,
+          exitX: INTERIOR_ORIGIN.x,
+          exitZ: finalB.max.z - 1.1
+        };
+        interiorState.boundsMap.apartment = aptBounds;
+        interiorState.boundsMap.combo = Object.assign({}, aptBounds);
+        interiorState.aptLoaded = true;
+      },
+      undefined,
+      () => console.warn("Could not load soviet_apartment_interior_-_low_poly.glb")
+    );
+  }
+  buildInteriorPocket();
+
+  function enterHouse(door) {
+    if (!door || player.inCar || airState.mode !== "ground") return;
+    setAutoRun(false);
+    const useType = (door.interiorType === "combo" && interiorState.aptLoaded && interiorState.livingLoaded)
+      ? "combo"
+      : (door.interiorType === "apartment" && interiorState.aptLoaded)
+        ? "apartment"
+        : interiorState.livingLoaded
+          ? "living"
+          : (interiorState.aptLoaded ? "apartment" : door.interiorType);
+
+    interiorState.active = true;
+    interiorState.house = door;
+    interiorState.cooldown = 1.25;
+    interiorState.root.visible = true;
+    interiorState.livingGroup.visible = (useType === "living");
+    interiorState.aptGroup.visible = (useType === "apartment" || useType === "combo");
+    interiorState.comboLivingGroup.visible = (useType === "combo");
+
+    const b = interiorState.boundsMap[useType] || interiorState.boundsMap.living;
+    interiorState.bounds = b;
+    interiorState.exitMarker.position.set(b.exitX, b.floorY, b.exitZ + 0.55);
+
+    player.x = b.exitX;
+    player.z = b.exitZ - 1.6;
+    player.y = b.floorY;
+    player.vx = 0; player.vy = 0; player.vz = 0;
+    player.onGround = true;
+    player.yaw = Math.PI;
+    camYaw = Math.PI;
+    camPitch = 0.08;
+    camSnapFrames = 4;
+    camOffsetInit = false;
+    updateActionPadMode();
+    showToast(`Inside ${door.name}`, 1700);
+  }
+
+  function exitHouse() {
+    if (!interiorState.active) return;
+    const door = interiorState.house;
+    interiorState.active = false;
+    interiorState.root.visible = false;
+    interiorState.cooldown = 1.35;
+    setAutoRun(false);
+    if (door) {
+      player.x = door.exitX;
+      player.z = door.exitZ;
+      player.y = door.exitY;
+      player.yaw = door.exitYaw;
+      camYaw = door.exitYaw;
+    }
+    player.vx = 0; player.vy = 0; player.vz = 0;
+    player.onGround = true;
+    camPitch = 0.12;
+    camSnapFrames = 4;
+    camOffsetInit = false;
+    updateActionPadMode();
+    showToast("Back outside", 1400);
+  }
+
+  function tryToggleHouse() {
+    if (interiorState.active) {
+      exitHouse();
+      return true;
+    }
+    if (interiorState.nearDoor && !player.inCar && airState.mode === "ground") {
+      enterHouse(interiorState.nearDoor);
+      return true;
+    }
+    return false;
+  }
+
   buildCustomHouseVillage();
+
+  // =========================================================================
+  // 4c. 4 FREE LOW-POLY HOUSES (low-poly_houses_free.glb, South Village block)
+  // =========================================================================
+  function buildFreeLowPolyHouses() {
+    const group = new THREE.Group();
+    scene.add(group);
+
+    // Subtle paved connector avenue linking the 7-house village south to the 4 free houses
+    const roadMat = new THREE.MeshLambertMaterial({
+      color: lc(0xa39782),
+      polygonOffset: true,
+      polygonOffsetFactor: -2,
+      polygonOffsetUnits: -2
+    });
+    const connector = new THREE.Mesh(new THREE.PlaneGeometry(16, 108).rotateX(-Math.PI / 2), roadMat);
+    connector.position.set(FREE_HOUSES_POS.x - 10, FREE_HOUSES_Y + 0.045, (VILLAGE_POS.z + FREE_HOUSES_POS.z) * 0.5);
+    connector.receiveShadow = true;
+    connector.renderOrder = 2;
+    connector.matrixAutoUpdate = false;
+    connector.updateMatrix();
+    group.add(connector);
+
+    const refreshColliders = () => {
+      colliders = templeColliders
+        .concat(customHouseColliders)
+        .concat(colliders.filter((c) => !c.isTemple && !c.isCustomHouse));
+    };
+
+    if (!THREE.GLTFLoader) return;
+    new THREE.GLTFLoader().load(
+      "./low-poly_houses_free.glb",
+      (gltf) => {
+        const model = gltf.scene;
+        model.position.set(0, 0, 0);
+        model.rotation.set(0, 0, 0);
+        // Scale 1.15 matches ~12.8m height right alongside our existing 7 village houses
+        model.scale.setScalar(1.15);
+        model.updateMatrixWorld(true);
+
+        const rawBox = new THREE.Box3().setFromObject(model);
+        const center = new THREE.Vector3();
+        rawBox.getCenter(center);
+        model.position.x += FREE_HOUSES_POS.x - center.x;
+        model.position.z += FREE_HOUSES_POS.z - center.z;
+        model.position.y += (FREE_HOUSES_Y + 0.03) - rawBox.min.y;
+        model.updateMatrixWorld(true);
+
+        // Optimize draw/shadow overhead: skip castShadow on transparent glass & freeze static matrices
+        model.traverse((obj) => {
+          if (obj.isLight) {
+            obj.visible = false;
+            if (obj.intensity !== undefined) obj.intensity = 0;
+          }
+          if (obj.isMesh) {
+            const isGlass = /glass/i.test(obj.name || "") || (obj.material && /glass/i.test(obj.material.name || ""));
+            if (isGlass) {
+              // Hide closed window glass panes so all 4 free houses have open windows!
+              obj.visible = false;
+              obj.castShadow = false;
+            } else {
+              obj.castShadow = true;
+              obj.receiveShadow = true;
+            }
+            obj.frustumCulled = true;
+            obj.matrixAutoUpdate = false;
+            obj.updateMatrix();
+          }
+        });
+        group.add(model);
+
+        // Tight per-house colliders, minimap rects & open doorway portals for nodes '1', '2', '3', '4'
+        const rootNode = model.getObjectByName("RootNode");
+        const houseNodes = rootNode ? rootNode.children.filter((c) => /^[1-4]$/.test(c.name || "")) : [];
+        if (houseNodes.length > 0) {
+          houseNodes.forEach((hn) => {
+            const hb = new THREE.Box3().setFromObject(hn);
+            if (!hb.isEmpty()) {
+              const col = {
+                minX: hb.min.x,
+                maxX: hb.max.x,
+                minZ: hb.min.z,
+                maxZ: hb.max.z,
+                height: Math.max(4, hb.max.y - hb.min.y),
+                isCustomHouse: true
+              };
+              customHouseColliders.push(col);
+              customHouseMinimapRects.push(col);
+              const cz = (col.minZ + col.maxZ) * 0.5;
+              const face = cz < FREE_HOUSES_POS.z ? "south" : "north";
+              const iType = hn.name === "4" ? "combo" : "living";
+              addHouseDoorPortal(col, face, `South House ${hn.name}`, iType, FREE_HOUSES_Y);
+            }
+          });
+        } else {
+          const fb = new THREE.Box3().setFromObject(model);
+          const col = { minX: fb.min.x, maxX: fb.max.x, minZ: fb.min.z, maxZ: fb.max.z, height: 12.8, isCustomHouse: true };
+          customHouseColliders.push(col);
+          customHouseMinimapRects.push(col);
+          addHouseDoorPortal(col, "north", "South Village House", "combo", FREE_HOUSES_Y);
+        }
+        refreshColliders();
+        showToast("South Village houses loaded!", 1600);
+      },
+      undefined,
+      () => console.warn("Could not load low-poly_houses_free.glb")
+    );
+  }
+  buildFreeLowPolyHouses();
+
+  // =========================================================================
+  // 4d. MANHATTAN BRIDGE (lowpoly_manhattan_bridge.glb) + River + Ramps
+  // Zero-shadow-pass optimization for silky-smooth mobile WebView FPS
+  // =========================================================================
+  function buildManhattanBridgeLandmark() {
+    const group = new THREE.Group();
+    scene.add(group);
+
+    // 1. Shimmering low-cost river water plane beneath the bridge (1 quad!)
+    const riverW = BRIDGE_RIVER_HALF_W * 2 + 24;
+    const riverL = BRIDGE_RIVER_HALF_L * 2 + 24;
+    const riverGeo = new THREE.PlaneGeometry(riverW, riverL);
+    riverGeo.rotateX(-Math.PI / 2);
+    const riverMat = new THREE.MeshStandardMaterial({
+      color: lc(0x286f88),
+      roughness: 0.22,
+      metalness: 0.30,
+      transparent: true,
+      opacity: 0.88
+    });
+    const riverMesh = new THREE.Mesh(riverGeo, riverMat);
+    riverMesh.position.set(BRIDGE_POS.x, BRIDGE_WATER_Y, BRIDGE_POS.z);
+    riverMesh.renderOrder = 3;
+    riverMesh.matrixAutoUpdate = false;
+    riverMesh.updateMatrix();
+    group.add(riverMesh);
+    const rMinX = BRIDGE_POS.x - riverW * 0.5, rMaxX = BRIDGE_POS.x + riverW * 0.5;
+    const rMinZ = BRIDGE_POS.z - riverL * 0.5, rMaxZ = BRIDGE_POS.z + riverL * 0.5;
+    waterBodies.push({
+      points: [
+        { x: rMinX, z: rMinZ }, { x: rMaxX, z: rMinZ },
+        { x: rMaxX, z: rMaxZ }, { x: rMinX, z: rMaxZ }
+      ],
+      y: BRIDGE_WATER_Y,
+      minX: rMinX, maxX: rMaxX, minZ: rMinZ, maxZ: rMaxZ
+    });
+
+    // 2. Smooth paved North & South approach ramps linking terrain directly onto the deck
+    const rampMat = new THREE.MeshLambertMaterial({
+      color: lc(0x4b5158),
+      polygonOffset: true,
+      polygonOffsetFactor: -4,
+      polygonOffsetUnits: -4
+    });
+    const buildApproachRamp = (dirSign) => {
+      const steps = 16;
+      const hw = BRIDGE_DECK_HALF_W;
+      const pos = [], idx = [];
+      for (let i = 0; i <= steps; i++) {
+        const t = i / steps;
+        const s = t * t * (3 - 2 * t);
+        const z = BRIDGE_POS.z + dirSign * (BRIDGE_HALF_L - 1 + t * (BRIDGE_RAMP_LEN + 1));
+        const endY = getTerrainMeshY(BRIDGE_POS.x, BRIDGE_POS.z + dirSign * (BRIDGE_HALF_L + BRIDGE_RAMP_LEN));
+        const y = lerp(bridgeRuntime.deckY, endY, s) + 0.08;
+        pos.push(BRIDGE_POS.x - hw, y, z);
+        pos.push(BRIDGE_POS.x + hw, y, z);
+        if (i < steps) {
+          const b = i * 2;
+          if (dirSign > 0) idx.push(b, b + 1, b + 2, b + 1, b + 3, b + 2);
+          else idx.push(b, b + 2, b + 1, b + 1, b + 2, b + 3);
+        }
+      }
+      const g = new THREE.BufferGeometry();
+      g.setAttribute("position", new THREE.Float32BufferAttribute(pos, 3));
+      g.setIndex(idx);
+      g.computeVertexNormals();
+      const m = new THREE.Mesh(g, rampMat);
+      m.receiveShadow = true;
+      m.renderOrder = 4;
+      m.matrixAutoUpdate = false;
+      m.updateMatrix();
+      group.add(m);
+    };
+    buildApproachRamp(-1);
+    buildApproachRamp(1);
+
+    // 3. Bridge minimap footprint immediately visible
+    bridgeRuntime.minimapRect = {
+      minX: BRIDGE_POS.x - BRIDGE_DECK_HALF_W,
+      maxX: BRIDGE_POS.x + BRIDGE_DECK_HALF_W,
+      minZ: BRIDGE_POS.z - BRIDGE_HALF_L,
+      maxZ: BRIDGE_POS.z + BRIDGE_HALF_L
+    };
+
+    // 4. Load lowpoly_manhattan_bridge.glb (0 textures, 38 meshes, castShadow off for 60 FPS!)
+    if (!THREE.GLTFLoader) return;
+    new THREE.GLTFLoader().load(
+      "./lowpoly_manhattan_bridge.glb",
+      (gltf) => {
+        const model = gltf.scene;
+        model.position.set(0, 0, 0);
+        model.rotation.set(0, 0, 0);
+        model.scale.setScalar(BRIDGE_SCALE);
+        model.updateMatrixWorld(true);
+
+        const rawBox = new THREE.Box3().setFromObject(model);
+        const rawCenter = new THREE.Vector3();
+        rawBox.getCenter(rawCenter);
+        model.position.x += BRIDGE_POS.x - rawCenter.x;
+        model.position.z += BRIDGE_POS.z - rawCenter.z;
+
+        // Raycast Cube.003 center roadway top surface once so tires/feet rest pixel-exact on the deck
+        model.updateMatrixWorld(true);
+        let localDeckY = 0.97 * BRIDGE_SCALE;
+        const deckObj = model.getObjectByName("Cube003") || model.getObjectByName("Cube.003");
+        if (deckObj) {
+          const rc = new THREE.Raycaster(
+            new THREE.Vector3(BRIDGE_POS.x, 400, BRIDGE_POS.z),
+            new THREE.Vector3(0, -1, 0)
+          );
+          const hits = rc.intersectObject(deckObj, true);
+          if (hits && hits.length > 0) {
+            localDeckY = hits[0].point.y - model.position.y;
+          }
+        }
+        model.position.y += BRIDGE_DECK_Y - localDeckY;
+        model.updateMatrixWorld(true);
+
+        // Mobile zero-lag optimization: disable castShadow on high-poly cable/truss meshes, freeze matrices
+        model.traverse((obj) => {
+          if (obj.isMesh) {
+            obj.castShadow = false;
+            obj.receiveShadow = true;
+            obj.frustumCulled = true;
+            obj.matrixAutoUpdate = false;
+            obj.updateMatrix();
+          }
+        });
+        group.add(model);
+
+        // Update exact bridge deck bounds & add lightweight side guardrail colliders (keeps center 26m wide open)
+        bridgeRuntime.ready = true;
+        bridgeRuntime.deckY = BRIDGE_DECK_Y;
+        const railW = 1.6;
+        const railTop = BRIDGE_DECK_Y + 26;
+        const leftRail = {
+          minX: BRIDGE_POS.x - BRIDGE_DECK_HALF_W - railW,
+          maxX: BRIDGE_POS.x - BRIDGE_DECK_HALF_W + 0.2,
+          minZ: BRIDGE_POS.z - BRIDGE_HALF_L,
+          maxZ: BRIDGE_POS.z + BRIDGE_HALF_L,
+          height: railTop,
+          isCustomHouse: true
+        };
+        const rightRail = {
+          minX: BRIDGE_POS.x + BRIDGE_DECK_HALF_W - 0.2,
+          maxX: BRIDGE_POS.x + BRIDGE_DECK_HALF_W + railW,
+          minZ: BRIDGE_POS.z - BRIDGE_HALF_L,
+          maxZ: BRIDGE_POS.z + BRIDGE_HALF_L,
+          height: railTop,
+          isCustomHouse: true
+        };
+        customHouseColliders.push(leftRail, rightRail);
+        colliders = templeColliders
+          .concat(customHouseColliders)
+          .concat(colliders.filter((c) => !c.isTemple && !c.isCustomHouse));
+
+        showToast("Manhattan Bridge loaded!", 1800);
+      },
+      undefined,
+      () => console.warn("Could not load lowpoly_manhattan_bridge.glb")
+    );
+  }
+  buildManhattanBridgeLandmark();
 
   // =========================================================================
   // 5. WORLD DATA LAYER (Roads, Buildings, Water, Greens, Trees, Colliders)
@@ -1989,114 +2702,17 @@ function initGame() {
       }
     });
 
-    // 4. Extruded Buildings + AABB Colliders (ALL GeoJSON Polygon buildings!)
-    const buildingPalette = [
-      0xd8c6aa, 0xcfaf8f, 0xc9967a, 0xd4cab8, 0xbca07f, 0xc6b09c, 0xb89375, 0xc4c2b2
-    ];
-    const roofPalette = [0x8c5d45, 0x6e6053, 0x9c7656, 0x7c4e40, 0x605c56];
-
-    const wallMatCache = buildingPalette.map((hex) => new THREE.MeshStandardMaterial({
-      color: lc(hex), map: windowTex, roughness: 0.88, metalness: 0.04
-    }));
-    const roofMatCache = roofPalette.map((hex) => new THREE.MeshStandardMaterial({
-      color: lc(hex), roughness: 0.94
-    }));
-    const templeWallMat = new THREE.MeshStandardMaterial({
-      color: lc(0xe3d7c0), map: windowTex, roughness: 0.72, metalness: 0.06
-    });
-    const templeRoofMat = new THREE.MeshStandardMaterial({
-      color: lc(0xe0a220), metalness: 0.70, roughness: 0.28, emissive: lc(0x361e00), emissiveIntensity: 0.14
-    });
-
-    const acceptedBuildings = [];
+    // 4. GeoJSON extruded boxy buildings permanently removed; keep Ekana Stadium + 11 village GLB houses + Manhattan Bridge.
     namedLandmarks = [
       { name: "Ekana Stadium", x: TEMPLE_POS.x, z: TEMPLE_POS.z, isTemple: true },
-      { name: "Village Houses", x: VILLAGE_POS.x, z: VILLAGE_POS.z, isTemple: false }
+      { name: "Village Houses", x: VILLAGE_POS.x, z: VILLAGE_POS.z, isTemple: false },
+      { name: "South Village", x: FREE_HOUSES_POS.x, z: FREE_HOUSES_POS.z, isTemple: false },
+      { name: "Manhattan Bridge", x: BRIDGE_POS.x, z: BRIDGE_POS.z, isTemple: false }
     ];
-
-    data.buildings.forEach((b, idx) => {
-      if (b.points.length < 3) return;
-      let sumX = 0, sumZ = 0;
-      for (const p of b.points) {
-        sumX += p.x; sumZ += p.z;
-      }
-      const cx = sumX / b.points.length;
-      const cz = sumZ / b.points.length;
-
-      // Scale every house/building footprint 4x (length & width) around its own real-world center
-      const scaledPoints = b.points.map((p) => ({
-        x: cx + (p.x - cx) * STRUCTURE_SCALE,
-        z: cz + (p.z - cz) * STRUCTURE_SCALE
-      }));
-
-      let minX = Infinity, maxX = -Infinity, minZ = Infinity, maxZ = -Infinity;
-      for (const p of scaledPoints) {
-        if (p.x < minX) minX = p.x;
-        if (p.x > maxX) maxX = p.x;
-        if (p.z < minZ) minZ = p.z;
-        if (p.z > maxZ) maxZ = p.z;
-      }
-      // Keep 4x Ekana Stadium plateau unobstructed
-      if (maxX > TEMPLE_CLEAR_RECT.minX && minX < TEMPLE_CLEAR_RECT.maxX &&
-          maxZ > TEMPLE_CLEAR_RECT.minZ && minZ < TEMPLE_CLEAR_RECT.maxZ) {
-        return;
-      }
-
-      const isSacred = b.religion === "buddhist" || b.religion === "hindu" || b.amenity === "place_of_worship";
-      const baseHeight = b.height || (isSacred ? 8.5 + hashStr(b.id || String(idx)) * 5.0 : 4.0 + hashStr(b.id || String(idx)) * 6.0);
-      const height = baseHeight * STRUCTURE_SCALE;
-      try {
-        const shape = new THREE.Shape();
-        shape.moveTo(scaledPoints[0].x, -scaledPoints[0].z);
-        for (let i = 1; i < scaledPoints.length; i++) shape.lineTo(scaledPoints[i].x, -scaledPoints[i].z);
-        shape.closePath();
-
-        let minBY = Infinity, maxBY = -Infinity;
-        for (let i = 0; i < scaledPoints.length; i++) {
-          const gy = getTerrainHeight(scaledPoints[i].x, scaledPoints[i].z);
-          if (gy < minBY) minBY = gy;
-          if (gy > maxBY) maxBY = gy;
-        }
-        const skirt = 2.4;
-        const extrudeDepth = height + (maxBY - minBY) + skirt;
-
-        const geo = new THREE.ExtrudeGeometry(shape, { depth: extrudeDepth, bevelEnabled: false });
-        geo.rotateX(-Math.PI / 2);
-
-        // Keep window texture scale proportional in world meters so enlarged buildings show multi-story floors
-        const uv = geo.attributes.uv;
-        if (uv) {
-          for (let k = 0; k < uv.count; k++) {
-            uv.setXY(k, uv.getX(k) * 0.085, uv.getY(k) * 0.095);
-          }
-          uv.needsUpdate = true;
-        }
-
-        const wallMat = isSacred ? templeWallMat : wallMatCache[idx % wallMatCache.length];
-        const roofMat = isSacred ? templeRoofMat : roofMatCache[idx % roofMatCache.length];
-        const mesh = new THREE.Mesh(geo, [roofMat, wallMat]);
-        mesh.position.y = minBY - skirt;
-        mesh.castShadow = true;
-        mesh.receiveShadow = true;
-        worldGroup.add(mesh);
-
-        colliders.push({ minX, maxX, minZ, maxZ, height, isTemple: isSacred });
-        acceptedBuildings.push({ points: scaledPoints, minX, maxX, minZ, maxZ, height, name: b.name || "", isSacred });
-
-        if (b.name) {
-          namedLandmarks.push({
-            name: b.name,
-            x: cx,
-            z: cz,
-            isTemple: isSacred
-          });
-        }
-      } catch (_) {}
-    });
-    mapData.buildings = acceptedBuildings;
+    mapData.buildings = [];
 
     // 5. Stylized 3D Trees via InstancedMesh
-    scatterTrees(data, acceptedBuildings);
+    scatterTrees(data, []);
 
     // Update UI badges + bridge
     const badgeDot = document.getElementById("map-dot");
@@ -2105,15 +2721,15 @@ function initGame() {
     const titleText = document.getElementById("title-status-text");
 
     badgeDot.className = "live";
-    badgeText.textContent = `GeoJSON · ${acceptedBuildings.length} bldgs`;
+    badgeText.textContent = "11 houses · Bridge";
     titleDot.className = "";
     titleDot.style.background = "#3dd68c";
-    titleText.textContent = `Loaded kushinagar.geojson (${data.roads.length} roads, ${acceptedBuildings.length} buildings)`;
+    titleText.textContent = `Loaded kushinagar.geojson (${data.roads.length} roads, 11 houses, Bridge)`;
 
     notifyAndroid(
       "geojson",
       data.roads.length,
-      acceptedBuildings.length,
+      11,
       "Local GeoJSON"
     );
   }
@@ -2407,8 +3023,10 @@ function initGame() {
       // Keep 4x Ekana Stadium plateau & paved South ramp clear
       if (Math.hypot(x - TEMPLE_POS.x, z - TEMPLE_POS.z) < PLATEAU_TOP_R + 4) return false;
       if (Math.abs(x - TEMPLE_POS.x) < RAMP_HALF_W + 6 && z >= RAMP_Z_END - 8 && z <= RAMP_Z_START + 10) return false;
-      // Keep custom 3-house village terrace clear so trees never clip inside houses
+      // Keep custom village terraces & Manhattan Bridge corridor/river clear so trees never clip inside models
       if (Math.abs(x - VILLAGE_POS.x) < VILLAGE_HALF_W + 6 && Math.abs(z - VILLAGE_POS.z) < VILLAGE_HALF_D + 6) return false;
+      if (Math.abs(x - FREE_HOUSES_POS.x) < FREE_HOUSES_HALF_W + 6 && Math.abs(z - FREE_HOUSES_POS.z) < FREE_HOUSES_HALF_D + 6) return false;
+      if (Math.abs(x - BRIDGE_POS.x) < BRIDGE_RIVER_HALF_W + 12 && Math.abs(z - BRIDGE_POS.z) < BRIDGE_HALF_L + BRIDGE_RAMP_LEN + 12) return false;
       // Avoid GeoJSON water polygons
       if (getWaterSurfaceY(x, z) > gy + 0.08) return false;
       // Buildings clearance
@@ -4440,6 +5058,11 @@ function initGame() {
     const centerPill = document.getElementById("center-pill");
     const joy = document.getElementById("joystick-zone");
 
+    const dBtnAll = document.getElementById("btn-door");
+    if (dBtnAll && (airState.mode !== "ground" || player.inCar)) {
+      dBtnAll.classList.remove("visible", "highlight");
+    }
+
     if (airState.mode === "plane") {
       touchState.autoRun = false;
       jLabel.textContent = "EJECT";
@@ -4491,10 +5114,24 @@ function initGame() {
       jLabel.textContent = "JUMP";
       if (jIcon) jIcon.innerHTML = JUMP_ARROW_SVG;
       jBtn.classList.remove("sky-cta", "eject-pos");
-      cBtn.classList.remove("hidden-in-air");
+      cBtn.classList.toggle("hidden-in-air", interiorState.active);
       rBtn.classList.remove("hidden-in-air");
       joy.classList.remove("hidden-in-air");
       centerPill.classList.remove("hidden-in-air");
+      const dBtn = document.getElementById("btn-door");
+      const dLabel = document.getElementById("btn-door-label");
+      if (dBtn && dLabel) {
+        if (interiorState.active) {
+          dBtn.classList.add("visible", "highlight");
+          dLabel.textContent = "EXIT";
+        } else if (interiorState.nearDoor) {
+          dBtn.classList.add("visible", "highlight");
+          dLabel.textContent = "ENTER";
+        } else {
+          dBtn.classList.remove("visible", "highlight");
+          dLabel.textContent = "ENTER";
+        }
+      }
       cLabel.textContent = "CAR";
       rLabel.textContent = touchState.autoRun ? "STOP" : "RUN";
       rBtn.classList.toggle("active", touchState.autoRun);
@@ -4569,7 +5206,9 @@ function initGame() {
     keys[k] = true;
     if (e.repeat) return;
     if (k === "Space" && isPlaying) touchState.jumpPressed = true;
-    if (k === "KeyE") tryToggleCar();
+    if (k === "KeyE") {
+      if (!tryToggleHouse()) tryToggleCar();
+    }
     if (k === "KeyC") cycleCamera();
     if (k === "KeyR" && isPlaying) respawnAtTemple();
   });
@@ -4675,6 +5314,13 @@ function initGame() {
     });
   });
 
+  const btnDoorEl = document.getElementById("btn-door");
+  if (btnDoorEl) {
+    btnDoorEl.addEventListener("pointerdown", (e) => {
+      e.preventDefault(); e.stopPropagation();
+      tryToggleHouse();
+    });
+  }
   document.getElementById("btn-car").addEventListener("pointerdown", (e) => {
     e.preventDefault(); e.stopPropagation();
     tryToggleCar();
@@ -4682,6 +5328,7 @@ function initGame() {
   document.getElementById("prompt-pill").addEventListener("click", () => {
     if (airState.mode === "plane") jumpFromPlane();
     else if (airState.mode === "skydive") openParachute();
+    else if (interiorState.active || interiorState.nearDoor) tryToggleHouse();
     else tryToggleCar();
   });
 
@@ -4854,6 +5501,18 @@ function initGame() {
       const [bx2, by2] = toMM(ch.maxX, ch.maxZ);
       ctx.fillStyle = "rgba(255, 224, 150, 0.92)";
       ctx.fillRect(bx1, by1, Math.max(2.5, bx2 - bx1), Math.max(2.5, by2 - by1));
+    }
+
+    // Manhattan Bridge deck on minimap
+    if (bridgeRuntime.minimapRect) {
+      const br = bridgeRuntime.minimapRect;
+      const [bx1, by1] = toMM(br.minX, br.minZ);
+      const [bx2, by2] = toMM(br.maxX, br.maxZ);
+      ctx.fillStyle = "rgba(116, 178, 224, 0.92)";
+      ctx.fillRect(bx1, by1, Math.max(3.0, bx2 - bx1), Math.max(4.0, by2 - by1));
+      ctx.strokeStyle = "#1b3648";
+      ctx.lineWidth = 1;
+      ctx.strokeRect(bx1, by1, Math.max(3.0, bx2 - bx1), Math.max(4.0, by2 - by1));
     }
 
     // Golden Temple landmark marker
@@ -5216,12 +5875,12 @@ function initGame() {
       }
 
       // Exact rendered-triangle ground heights under car center & all 4 wheels
-      const centerGroundY = getGroundY(car.x, car.z);
+      const centerGroundY = getGroundY(car.x, car.z, car.y);
       const waterY = getWaterSurfaceY(car.x, car.z);
       const wheelGrounds = car.wheels.map((w) => {
         const wx = car.x + rightX * w.lx + fx * w.lz;
         const wz = car.z + rightZ * w.lx + fz * w.lz;
-        return getGroundY(wx, wz);
+        return getGroundY(wx, wz, car.y);
       });
       const flG = wheelGrounds[0], frG = wheelGrounds[1], rlG = wheelGrounds[2], rrG = wheelGrounds[3];
       const avg4G = (flG + frG + rlG + rrG) * 0.25;
@@ -5429,35 +6088,54 @@ function initGame() {
         justJumped = true;
       }
 
-      const nextX = player.x + player.vx * dt;
-      const nextZ = player.z + player.vz * dt;
-      const col = resolveCircleColliders(nextX, nextZ, player.radius);
-      player.x = col.x; player.z = col.z;
+      if (interiorState.cooldown > 0) interiorState.cooldown = Math.max(0, interiorState.cooldown - dt);
 
-      const groundY = getGroundY(player.x, player.z);
-      const waterY = getWaterSurfaceY(player.x, player.z);
-      const inWaterPlayer = waterY > groundY + 0.85;
-      if (inWaterPlayer) {
-        // Gentle buoyant floating if player walks into ocean/pond water
-        const floatY = waterY - 0.82 + Math.sin(t * 2.5) * 0.08;
-        player.vy += (floatY - player.y) * 16.0 * dt;
-        player.vy *= Math.pow(0.12, dt);
-        player.y += player.vy * dt;
-        player.onGround = true;
-        if (Math.hypot(player.vx, player.vz) > 0.8 && Math.random() < dt * 7) {
-          spawnSplash(player.x, waterY, player.z, 0.72);
-        }
-      } else {
+      let groundY;
+      let waterY = -999;
+      let inWaterPlayer = false;
+      if (interiorState.active) {
+        const b = interiorState.bounds;
+        player.x = clamp(player.x + player.vx * dt, b.minX, b.maxX);
+        player.z = clamp(player.z + player.vz * dt, b.minZ, b.maxZ);
+        groundY = b.floorY;
         player.vy -= 22.5 * dt;
         player.y += player.vy * dt;
         if (player.y <= groundY) {
           player.y = groundY;
           player.vy = 0;
           player.onGround = true;
-        } else if (player.onGround && player.y - groundY < 1.15) {
-          // Stick smoothly while walking or running down steeper hilly slopes
-          player.y = groundY;
-          player.vy = 0;
+        }
+      } else {
+        const nextX = player.x + player.vx * dt;
+        const nextZ = player.z + player.vz * dt;
+        const col = resolveCircleColliders(nextX, nextZ, player.radius);
+        player.x = col.x; player.z = col.z;
+
+        groundY = getGroundY(player.x, player.z, player.y);
+        waterY = getWaterSurfaceY(player.x, player.z);
+        inWaterPlayer = waterY > groundY + 0.85;
+        if (inWaterPlayer) {
+          // Gentle buoyant floating if player walks into ocean/pond water
+          const floatY = waterY - 0.82 + Math.sin(t * 2.5) * 0.08;
+          player.vy += (floatY - player.y) * 16.0 * dt;
+          player.vy *= Math.pow(0.12, dt);
+          player.y += player.vy * dt;
+          player.onGround = true;
+          if (Math.hypot(player.vx, player.vz) > 0.8 && Math.random() < dt * 7) {
+            spawnSplash(player.x, waterY, player.z, 0.72);
+          }
+        } else {
+          player.vy -= 22.5 * dt;
+          player.y += player.vy * dt;
+          if (player.y <= groundY) {
+            player.y = groundY;
+            player.vy = 0;
+            player.onGround = true;
+          } else if (player.onGround && player.y - groundY < 1.15) {
+            // Stick smoothly while walking or running down steeper hilly slopes
+            player.y = groundY;
+            player.vy = 0;
+          }
         }
       }
 
@@ -5525,7 +6203,7 @@ function initGame() {
             const entry = footEntries[fi];
             if (!entry.rec || !entry.rec.bone) continue;
             entry.rec.bone.getWorldPosition(player._footWorld);
-            const localGround = getGroundY(player._footWorld.x, player._footWorld.z);
+            const localGround = getGroundY(player._footWorld.x, player._footWorld.z, player.y);
             const needed = (localGround + entry.pad) - player._footWorld.y;
             if (needed > maxLiftNeeded) maxLiftNeeded = needed;
           }
@@ -5559,12 +6237,48 @@ function initGame() {
         player.parts.torso.rotation.x = 0;
       }
 
-      // Near-car interaction prompt
-      const distToCar = Math.hypot(player.x - car.x, player.z - car.z);
-      const near = distToCar <= 5.6;
-      promptEl.classList.toggle("visible", near);
-      if (near) promptEl.textContent = touchState.active ? "Tap to Drive Car" : "Press E to Drive Car";
-      btnCarEl.classList.toggle("highlight", near);
+      // Near-house-door auto walk-in/out & near-car interaction prompt
+      if (interiorState.active) {
+        const b = interiorState.bounds;
+        const dExit = Math.hypot(player.x - b.exitX, player.z - b.exitZ);
+        if (interiorState.cooldown <= 0 && dExit < 1.05 && Math.hypot(player.vx, player.vz) > 0.6) {
+          exitHouse();
+        }
+        promptEl.classList.add("visible");
+        promptEl.textContent = touchState.active
+          ? `Tap EXIT · Leave ${interiorState.house ? interiorState.house.name : "House"}`
+          : `Press E · Leave ${interiorState.house ? interiorState.house.name : "House"}`;
+        btnCarEl.classList.remove("highlight");
+      } else {
+        let bestDoor = null, bestDoorDist = 3.2;
+        for (let di = 0; di < houseDoors.length; di++) {
+          const dObj = houseDoors[di];
+          const dd = Math.hypot(player.x - dObj.x, player.z - dObj.z);
+          if (dd < bestDoorDist) {
+            bestDoorDist = dd;
+            bestDoor = dObj;
+          }
+        }
+        const prevNearDoor = interiorState.nearDoor;
+        interiorState.nearDoor = bestDoor;
+        if (bestDoor && interiorState.cooldown <= 0 && bestDoorDist < 1.35 && Math.hypot(player.vx, player.vz) > 0.5) {
+          enterHouse(bestDoor);
+        } else {
+          if (!!prevNearDoor !== !!bestDoor) updateActionPadMode();
+          const distToCar = Math.hypot(player.x - car.x, player.z - car.z);
+          const nearCar = distToCar <= 5.6;
+          if (bestDoor) {
+            promptEl.classList.add("visible");
+            promptEl.textContent = touchState.active
+              ? `Tap ENTER · ${bestDoor.name}`
+              : `Press E · Enter ${bestDoor.name}`;
+          } else {
+            promptEl.classList.toggle("visible", nearCar);
+            if (nearCar) promptEl.textContent = touchState.active ? "Tap to Drive Car" : "Press E to Drive Car";
+          }
+          btnCarEl.classList.toggle("highlight", nearCar);
+        }
+      }
     }
 
     // Update dust particles
@@ -5593,7 +6307,7 @@ function initGame() {
     const instant = camSnapFrames > 0;
     if (camSnapFrames > 0) camSnapFrames--;
 
-    const targetGroundY = getGroundY(targetX, targetZ);
+    const targetGroundY = getGroundY(targetX, targetZ, player.inCar ? car.y : player.y);
     const carCamY = Math.max(car.y, targetGroundY);
     let camDist = player.inCar ? 6.8 : 3.25;
     let pitch = camPitch;
@@ -5644,7 +6358,7 @@ function initGame() {
 
     const desiredX = anchorX - fwdX * Math.cos(pitch) * camDist;
     const desiredZ = anchorZ - fwdZ * Math.cos(pitch) * camDist;
-    const minY = airState.mode === "plane" ? 18 : Math.max(getGroundY(desiredX, desiredZ), getWaterSurfaceY(desiredX, desiredZ) - 0.1) + (player.inCar ? 1.25 : 0.78);
+    const minY = airState.mode === "plane" ? 18 : Math.max(getGroundY(desiredX, desiredZ, player.inCar ? car.y : player.y), getWaterSurfaceY(desiredX, desiredZ) - 0.1) + (player.inCar ? 1.25 : 0.78);
     const camHeightBias = airState.mode === "plane" ? 0 : (player.inCar ? 0.35 : 0.14);
     const desiredY = Math.max(minY, anchorY + Math.sin(pitch) * camDist + camHeightBias);
 
@@ -5672,7 +6386,15 @@ function initGame() {
         camOffZ *= k;
       }
     }
-    camera.position.set(anchorX + camOffX, Math.max(minY, anchorY + camOffY), anchorZ + camOffZ);
+    if (interiorState.active) {
+      const b = interiorState.bounds;
+      const clampedCamX = clamp(anchorX + camOffX, b.minX + 0.15, b.maxX - 0.15);
+      const clampedCamZ = clamp(anchorZ + camOffZ, b.minZ + 0.15, b.maxZ - 0.15);
+      const clampedCamY = clamp(Math.max(b.floorY + 0.72, anchorY + camOffY), b.floorY + 0.72, b.ceilY);
+      camera.position.set(clampedCamX, clampedCamY, clampedCamZ);
+    } else {
+      camera.position.set(anchorX + camOffX, Math.max(minY, anchorY + camOffY), anchorZ + camOffZ);
+    }
     camera.lookAt(anchorX, lookY, anchorZ);
 
     // Update live near-GLB / distant LOD across all 1000 Sakura + 500 Realistic trees
