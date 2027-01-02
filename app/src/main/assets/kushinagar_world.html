@@ -60,14 +60,12 @@
     width: 132px;
     height: 132px;
     border-radius: 20px;
-    background: rgba(15, 24, 19, 0.82);
+    background: rgba(15, 24, 19, 0.88);
     border: 1.5px solid var(--panel-border);
     box-shadow: 0 10px 28px rgba(0, 0, 0, 0.38);
     overflow: hidden;
     pointer-events: auto;
     cursor: pointer;
-    backdrop-filter: blur(8px);
-    -webkit-backdrop-filter: blur(8px);
     transition: width 0.2s ease, height 0.2s ease;
   }
   #minimap-canvas {
@@ -112,13 +110,11 @@
     gap: 6px;
     padding: 5px 10px;
     border-radius: 999px;
-    background: var(--panel-bg);
-    border: 1px solid rgba(255, 255, 255, 0.14);
+    background: rgba(14, 22, 18, 0.86);
+    border: 1px solid rgba(255, 255, 255, 0.16);
     font-size: 11px;
     font-weight: 600;
     color: var(--text-main);
-    backdrop-filter: blur(8px);
-    -webkit-backdrop-filter: blur(8px);
     max-width: 185px;
     white-space: nowrap;
     overflow: hidden;
@@ -147,10 +143,8 @@
     transform: translateX(-50%);
     padding: 7px 14px;
     border-radius: 999px;
-    background: var(--panel-bg);
+    background: rgba(14, 22, 18, 0.86);
     border: 1px solid var(--panel-border);
-    backdrop-filter: blur(8px);
-    -webkit-backdrop-filter: blur(8px);
     display: inline-flex;
     align-items: center;
     gap: 8px;
@@ -182,10 +176,9 @@
     gap: 6px;
     padding: 8px 18px;
     border-radius: 999px;
-    background: rgba(14, 22, 18, 0.82);
+    background: rgba(14, 22, 18, 0.88);
     border: 1.5px solid var(--panel-border);
     box-shadow: 0 10px 26px rgba(0,0,0,0.4);
-    backdrop-filter: blur(8px);
   }
   #speedo.visible { display: inline-flex; }
   #speed-val {
@@ -295,10 +288,8 @@
     gap: 8px;
     padding: 5px 13px;
     border-radius: 999px;
-    background: rgba(14, 22, 18, 0.74);
+    background: rgba(14, 22, 18, 0.84);
     border: 1px solid rgba(245, 183, 39, 0.56);
-    backdrop-filter: blur(8px);
-    -webkit-backdrop-filter: blur(8px);
     font-size: 11px;
     font-weight: 800;
     letter-spacing: 0.05em;
@@ -339,12 +330,11 @@
     left: max(14px, env(safe-area-inset-left));
     padding: 6px 11px;
     border-radius: 12px;
-    background: rgba(14, 22, 18, 0.62);
-    border: 1px solid rgba(255, 255, 255, 0.12);
+    background: rgba(14, 22, 18, 0.80);
+    border: 1px solid rgba(255, 255, 255, 0.14);
     font-size: 11px;
     color: var(--text-muted);
     display: none;
-    backdrop-filter: blur(6px);
   }
   #key-hints strong { color: var(--gold-light); font-weight: 700; }
   @media (hover: hover) and (pointer: fine) {
@@ -374,10 +364,8 @@
     width: 100%;
     height: 100%;
     border-radius: 50%;
-    background: rgba(16, 26, 20, 0.56);
-    border: 2px solid rgba(255, 248, 234, 0.34);
-    backdrop-filter: blur(4px);
-    -webkit-backdrop-filter: blur(4px);
+    background: rgba(16, 26, 20, 0.66);
+    border: 2px solid rgba(255, 248, 234, 0.38);
     position: relative;
   }
   #joystick-knob {
@@ -418,8 +406,7 @@
     gap: 2px;
     pointer-events: auto;
     touch-action: none;
-    backdrop-filter: blur(6px);
-    -webkit-backdrop-filter: blur(6px);
+    background: rgba(16, 26, 20, 0.74);
     box-shadow: 0 6px 18px rgba(0, 0, 0, 0.34);
     transition: transform 0.08s ease, background 0.12s ease;
   }
@@ -453,25 +440,6 @@
     color: #152219;
     border-color: #fff5d0;
     box-shadow: 0 0 18px rgba(245, 183, 39, 0.65);
-  }
-  #btn-door {
-    width: 60px;
-    height: 60px;
-    right: 84px;
-    bottom: 84px;
-    opacity: 0;
-    pointer-events: none;
-    transition: opacity 0.2s ease, transform 0.1s ease;
-  }
-  #btn-door.visible {
-    opacity: 1;
-    pointer-events: auto;
-  }
-  #btn-door.highlight {
-    background: rgba(245, 183, 39, 0.94);
-    color: #152219;
-    border-color: #fff5d0;
-    box-shadow: 0 0 18px rgba(245, 183, 39, 0.68);
   }
   #btn-jump.sky-cta {
     width: 78px;
@@ -522,10 +490,8 @@
     width: 100%;
     padding: 20px 22px 24px;
     border-radius: 26px;
-    background: rgba(16, 28, 20, 0.66);
-    border: 1.5px solid rgba(245, 183, 39, 0.38);
-    backdrop-filter: blur(12px);
-    -webkit-backdrop-filter: blur(12px);
+    background: rgba(16, 28, 20, 0.82);
+    border: 1.5px solid rgba(245, 183, 39, 0.42);
     box-shadow: 0 18px 46px rgba(0, 0, 0, 0.48);
   }
   .eyebrow {
@@ -707,10 +673,6 @@
     </div>
   </div>
   <div id="action-pad">
-    <button id="btn-door" class="touch-btn" type="button" aria-label="Enter or exit house">
-      <svg viewBox="0 0 24 24"><path d="M19 19V5a2 2 0 0 0-2-2H7a2 2 0 0 0-2 2v14H3v2h18v-2h-2zm-4-6h-2v-2h2v2z"/></svg>
-      <span id="btn-door-label">ENTER</span>
-    </button>
     <button id="btn-car" class="touch-btn" type="button" aria-label="Enter or exit car">
       <svg viewBox="0 0 24 24"><path d="M5 11l1.5-4.5A2 2 0 0 1 8.4 5h7.2a2 2 0 0 1 1.9 1.5L19 11h1a1 1 0 0 1 1 1v6a1 1 0 0 1-1 1h-1a1 1 0 0 1-1-1v-1H6v1a1 1 0 0 1-1 1H4a1 1 0 0 1-1-1v-6a1 1 0 0 1 1-1h1zm2.2-1h9.6l-1-3H8.2l-1 3zM7.5 15a1.5 1.5 0 1 0 0-3 1.5 1.5 0 0 0 0 3zm9 0a1.5 1.5 0 1 0 0-3 1.5 1.5 0 0 0 0 3z"/></svg>
       <span id="btn-car-label">CAR</span>
@@ -1039,7 +1001,7 @@ function initGame() {
   // =========================================================================
   const canvas = document.getElementById("game-canvas");
   const renderer = new THREE.WebGLRenderer({ canvas, antialias: true, powerPreference: "high-performance" });
-  renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, 1.15));
+  renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, 1.75));
   renderer.setSize(window.innerWidth, window.innerHeight);
   renderer.shadowMap.enabled = true;
   renderer.shadowMap.type = THREE.PCFShadowMap;
@@ -1129,7 +1091,7 @@ function initGame() {
   sunLight.shadow.mapSize.set(1024, 1024);
   sunLight.shadow.camera.near = 20;
   sunLight.shadow.camera.far = 420;
-  const shRange = 92;
+  const shRange = 54;
   sunLight.shadow.camera.left = -shRange;
   sunLight.shadow.camera.right = shRange;
   sunLight.shadow.camera.top = shRange;
@@ -1280,14 +1242,14 @@ function initGame() {
     geometry.setAttribute("color", new THREE.Float32BufferAttribute(colors, 3));
     norm.needsUpdate = true;
 
-    const material = new THREE.MeshStandardMaterial({
-      vertexColors: true,
-      roughness: 0.92,
-      metalness: 0.02
+    const material = new THREE.MeshLambertMaterial({
+      vertexColors: true
     });
     const terrain = new THREE.Mesh(geometry, material);
     terrain.receiveShadow = true;
     terrain.renderOrder = 0;
+    terrain.matrixAutoUpdate = false;
+    terrain.updateMatrix();
     targetScene.add(terrain);
     return terrain;
   }
@@ -1396,13 +1358,15 @@ function initGame() {
 
     const ocean = new THREE.Mesh(
       new THREE.PlaneGeometry(28000, 28000),
-      new THREE.MeshStandardMaterial({
-        map: oceanTex, color: lc(0xffffff), roughness: 0.36, metalness: 0.22
+      new THREE.MeshLambertMaterial({
+        map: oceanTex, color: lc(0xffffff)
       })
     );
     ocean.rotation.x = -Math.PI / 2;
     ocean.position.y = OCEAN_Y;
     ocean.renderOrder = -1;
+    ocean.matrixAutoUpdate = false;
+    ocean.updateMatrix();
     scene.add(ocean);
 
     createBattleRoyaleTerrain(scene);
@@ -1643,8 +1607,11 @@ function initGame() {
 
           model.traverse((obj) => {
             if (obj.isMesh) {
-              obj.castShadow = true;
+              // Avoid re-rasterizing the giant 4x stadium into the player's dynamic shadow map every frame
+              obj.castShadow = false;
               obj.receiveShadow = true;
+              obj.matrixAutoUpdate = false;
+              obj.updateMatrix();
             }
           });
 
@@ -2252,16 +2219,19 @@ function initGame() {
             const brickInterior = buildRedCottageBrickInterior(srcMap, spec.dx, spec.dz);
             mergedParts.push(brickInterior);
             // Master meshes in town-local space for real-time walk-in wall, room, floor & stair raycasting
+            const redBox = localBox.clone().expandByScalar(1.4);
             srcMeshes.forEach((sm) => {
               const rMat = new THREE.MeshBasicMaterial({ side: THREE.DoubleSide });
               const rm = new THREE.Mesh(sm.geometry, rMat);
               rm.matrixWorld.copy(sm.matrixWorld);
               rm.matrixAutoUpdate = false;
+              rm._villaBox = redBox;
               redWalkableMeshes.push(rm);
             });
             const bm = new THREE.Mesh(brickInterior.geometry, new THREE.MeshBasicMaterial({ side: THREE.DoubleSide }));
             bm.matrixWorld.identity();
             bm.matrixAutoUpdate = false;
+            bm._villaBox = redBox;
             redWalkableMeshes.push(bm);
           }
 
@@ -2300,16 +2270,6 @@ function initGame() {
               const rightCol = { minX: minX + w * 0.70, maxX: maxX - 1.8, minZ, maxZ, height: h, isCustomHouse: true };
               customHouseColliders.push(leftCol, rightCol);
               customHouseMinimapRects.push(leftCol, rightCol);
-              const lZs = spec.leftDoorZs || [0];
-              const rZs = spec.rightDoorZs || [0];
-              lZs.forEach((dzOff) => {
-                addHouseDoorPortal(leftCol, "east", "Tudor House (West)", "combo", vc.y, 0, dzOff);
-                addHouseDoorPortal(leftCol, "west", "Tudor House (West)", "combo", vc.y, 0, dzOff);
-              });
-              rZs.forEach((dzOff) => {
-                addHouseDoorPortal(rightCol, "west", "Tudor House (East)", "combo", vc.y, 0, dzOff);
-                addHouseDoorPortal(rightCol, "east", "Tudor House (East)", "combo", vc.y, 0, dzOff);
-              });
             } else if (spec.splitMode === "yellow_l") {
               // Match L-shape footprint around the recessed North front doorway (X=-5.83, Z=-9.39)
               const midX = (minX + maxX) * 0.5;
@@ -2318,32 +2278,16 @@ function initGame() {
               const rightCol = { minX: midX - 1.62, maxX: midX + 10.09, minZ: midZ - 17.52, maxZ: midZ + 18.60, height: h, isCustomHouse: true };
               customHouseColliders.push(leftCol, rightCol);
               customHouseMinimapRects.push(leftCol, rightCol);
-              addHouseDoorPortal(leftCol, "north", spec.name, spec.interiorType || "living", vc.y, 0, 0);
             } else if (spec.splitMode === "simple_twin") {
               const d = maxZ - minZ;
               const southCol = { minX, maxX, minZ, maxZ: minZ + d * 0.435, height: h, isCustomHouse: true };
               const northCol = { minX, maxX, minZ: minZ + d * 0.565, maxZ, height: h, isCustomHouse: true };
               customHouseColliders.push(southCol, northCol);
               customHouseMinimapRects.push(southCol, northCol);
-              addHouseDoorPortal(southCol, "west", "Simple Duplex A", "apartment", vc.y);
-              addHouseDoorPortal(northCol, "south", "Simple Duplex B", "apartment", vc.y);
             } else {
               const c = { minX: minX + (spec.trimMinX || 0), maxX, minZ, maxZ: maxZ - (spec.trimMaxZ || 0), height: h, isCustomHouse: true };
               customHouseColliders.push(c);
               customHouseMinimapRects.push(c);
-              const face = spec.doorFace || "south";
-              const iType = spec.interiorType || "living";
-              addHouseDoorPortal(c, face, spec.name, iType, vc.y, spec.doorOffsetX || 0, spec.doorOffsetZ || 0);
-              if (spec.extraDoorPortals) {
-                spec.extraDoorPortals.forEach((ep) => {
-                  addHouseDoorPortal(c, ep.face, ep.label || spec.name, iType, vc.y, ep.offX || 0, ep.offZ || 0);
-                });
-              }
-              if (spec.extraWindowFaces) {
-                spec.extraWindowFaces.forEach((wf) => {
-                  addHouseDoorPortal(c, wf, `${spec.name} (Window)`, iType, vc.y);
-                });
-              }
             }
           }
 
@@ -2362,277 +2306,15 @@ function initGame() {
   }
 
   // =========================================================================
-  // 4b-i. OPEN DOORS, OPEN WINDOWS & ZERO-LAG INTERIOR POCKET SYSTEM
-  // Shares 1x low_poly_living_room.glb + 1x soviet_apartment_interior_-_low_poly.glb
-  // across all 11 houses (visible=false outdoors -> 0 FPS cost on the island!)
+  // 4b-i. SHARED WALKABLE INTERIOR COLLISION HELPERS
+  // Used by Modern Villas (low-poly_houses_free.glb) & Red Cottage brick interiors
   // =========================================================================
-  const INTERIOR_ORIGIN = { x: 2400, y: 180, z: 2400 };
-  const houseDoors = [];
-  const interiorState = {
-    active: false,
-    house: null,
-    nearDoor: null,
-    cooldown: 0,
-    root: new THREE.Group(),
-    livingGroup: new THREE.Group(),
-    aptGroup: new THREE.Group(),
-    comboLivingGroup: new THREE.Group(),
-    exitMarker: new THREE.Group(),
-    light: null,
-    bounds: { minX: 2394, maxX: 2406, minZ: 2394, maxZ: 2406, floorY: 180, ceilY: 186, exitX: 2400, exitZ: 2405 },
-    boundsMap: {
-      living: { minX: 2395.5, maxX: 2404.5, minZ: 2395.5, maxZ: 2404.5, floorY: 180, ceilY: 185.6, exitX: 2400, exitZ: 2404.0 },
-      apartment: { minX: 2390.2, maxX: 2409.8, minZ: 2395.6, maxZ: 2404.4, floorY: 180, ceilY: 183.7, exitX: 2400, exitZ: 2403.9 },
-      combo: { minX: 2390.2, maxX: 2409.8, minZ: 2395.6, maxZ: 2404.4, floorY: 180, ceilY: 183.7, exitX: 2400, exitZ: 2403.9 }
-    },
-    livingLoaded: false,
-    aptLoaded: false
-  };
-  interiorState.root.position.set(0, 0, 0);
-  interiorState.root.visible = false;
-  scene.add(interiorState.root);
-  interiorState.root.add(interiorState.livingGroup);
-  interiorState.root.add(interiorState.aptGroup);
-  interiorState.root.add(interiorState.comboLivingGroup);
-  interiorState.root.add(interiorState.exitMarker);
-
-  // Invisible trigger registry aligned directly with the REAL doors/windows of the 7 exterior-shell village houses.
-  // ZERO fake added wooden doors, shutters, dark planes, or floor mats on any house!
-  // The 4 modern villas (low-poly_houses_free.glb) are NOT listed here because they already have real hollow built-in interiors.
   const freeVillaMeshes = [];
   const freeVillaZones = [];
   const freeVillaRaycaster = new THREE.Raycaster();
   const freeVillaRayOrigin = new THREE.Vector3();
   const freeVillaRayDir = new THREE.Vector3();
-  const doorWoodMat = new THREE.MeshLambertMaterial({ color: lc(0x5c3c24) });
-  const doorGlowMat = new THREE.MeshBasicMaterial({ color: lc(0xf6c445), transparent: true, opacity: 0.42, side: THREE.DoubleSide });
-  const doorFramePillarGeo = new THREE.BoxGeometry(0.26, 2.75, 0.28);
-  const doorFrameTopGeo = new THREE.BoxGeometry(2.35, 0.28, 0.30);
-  const doorFloorGlowGeo = new THREE.PlaneGeometry(2.2, 1.5);
-  doorFloorGlowGeo.rotateX(-Math.PI / 2);
-
-  function addHouseDoorPortal(col, face, houseName, interiorType, groundY, offX = 0, offZ = 0) {
-    const cx = (col.minX + col.maxX) * 0.5 + offX;
-    const cz = (col.minZ + col.maxZ) * 0.5 + offZ;
-    let dx = cx, dz = cz, outX = 0, outZ = 1;
-    const pad = 0.25;
-    if (face === "south") { dz = col.maxZ + pad; outX = 0; outZ = 1; }
-    else if (face === "north") { dz = col.minZ - pad; outX = 0; outZ = -1; }
-    else if (face === "east") { dx = col.maxX + pad; outX = 1; outZ = 0; }
-    else if (face === "west") { dx = col.minX - pad; outX = -1; outZ = 0; }
-
-    houseDoors.push({
-      name: houseName,
-      interiorType: interiorType || "living",
-      x: dx + outX * 1.15,
-      z: dz + outZ * 1.15,
-      exitX: dx + outX * 2.9,
-      exitZ: dz + outZ * 2.9,
-      exitY: groundY + 0.04,
-      exitYaw: Math.atan2(outX, outZ)
-    });
-  }
-
-  function buildInteriorPocket() {
-    // Cozy warm interior lighting (only active when interiorState.root.visible is true!)
-    const warmLight = new THREE.PointLight(0xffe9c2, 1.35, 34, 1.2);
-    warmLight.position.set(INTERIOR_ORIGIN.x, INTERIOR_ORIGIN.y + 4.4, INTERIOR_ORIGIN.z);
-    interiorState.root.add(warmLight);
-    interiorState.light = warmLight;
-
-    // Bright daylight floor glow + open Exit Doorway frame inside the room
-    const exLeft = new THREE.Mesh(doorFramePillarGeo, doorWoodMat);
-    exLeft.position.set(-1.05, 1.375, 0);
-    const exRight = new THREE.Mesh(doorFramePillarGeo, doorWoodMat);
-    exRight.position.set(1.05, 1.375, 0);
-    const exTop = new THREE.Mesh(doorFrameTopGeo, doorWoodMat);
-    exTop.position.set(0, 2.75, 0);
-    const exLight = new THREE.Mesh(new THREE.PlaneGeometry(1.92, 2.62), new THREE.MeshBasicMaterial({
-      color: lc(0xd8f1ff), transparent: true, opacity: 0.72, side: THREE.DoubleSide
-    }));
-    exLight.position.set(0, 1.32, 0.04);
-    const exPad = new THREE.Mesh(doorFloorGlowGeo, doorGlowMat);
-    exPad.position.set(0, 0.05, -0.78);
-    interiorState.exitMarker.add(exLeft, exRight, exTop, exLight, exPad);
-
-    if (!THREE.GLTFLoader) return;
-    const loader = new THREE.GLTFLoader();
-
-    // 1. low_poly_living_room.glb (916 KB, 1 mesh, 1 mat — loaded ONCE!)
-    loader.load(
-      "./low_poly_living_room.glb",
-      (gltf) => {
-        const model = gltf.scene;
-        model.position.set(0, 0, 0);
-        model.rotation.set(0, 0, 0);
-        // Raw size is 400 x 244.6 x 400 -> scale 0.026 gives ~10.4m x 6.36m x 10.4m cozy room!
-        model.scale.setScalar(0.026);
-        model.updateMatrixWorld(true);
-        const box = new THREE.Box3().setFromObject(model);
-        const ctr = new THREE.Vector3();
-        box.getCenter(ctr);
-        model.position.x += INTERIOR_ORIGIN.x - ctr.x;
-        model.position.z += INTERIOR_ORIGIN.z - ctr.z;
-        model.position.y += INTERIOR_ORIGIN.y - box.min.y;
-        model.traverse((obj) => {
-          if (obj.isMesh) {
-            obj.castShadow = false;
-            obj.receiveShadow = true;
-            obj.matrixAutoUpdate = false;
-            obj.updateMatrix();
-          }
-        });
-        interiorState.livingGroup.add(model);
-
-        const finalB = new THREE.Box3().setFromObject(model);
-        interiorState.boundsMap.living = {
-          minX: finalB.min.x + 0.85,
-          maxX: finalB.max.x - 0.85,
-          minZ: finalB.min.z + 0.85,
-          maxZ: finalB.max.z - 0.85,
-          floorY: INTERIOR_ORIGIN.y + 0.04,
-          ceilY: finalB.max.y - 0.45,
-          exitX: INTERIOR_ORIGIN.x,
-          exitZ: finalB.max.z - 1.15
-        };
-
-        // Cloned living room centerpiece scaled down cleanly for 'combo' spacious houses (shares geometry & material -> ZERO extra VRAM!)
-        const comboCopy = model.clone(true);
-        comboCopy.scale.setScalar(0.026 * 0.56);
-        comboCopy.updateMatrixWorld(true);
-        const cb = new THREE.Box3().setFromObject(comboCopy);
-        const cc = new THREE.Vector3();
-        cb.getCenter(cc);
-        comboCopy.position.x += (INTERIOR_ORIGIN.x - 1.6) - cc.x;
-        comboCopy.position.z += INTERIOR_ORIGIN.z - cc.z;
-        comboCopy.position.y += (INTERIOR_ORIGIN.y + 0.06) - cb.min.y;
-        interiorState.comboLivingGroup.add(comboCopy);
-
-        interiorState.livingLoaded = true;
-      },
-      undefined,
-      () => console.warn("Could not load low_poly_living_room.glb")
-    );
-
-    // 2. soviet_apartment_interior_-_low_poly.glb (1.8 MB, ONLY 347 tris! — loaded ONCE!)
-    loader.load(
-      "./soviet_apartment_interior_-_low_poly.glb",
-      (gltf) => {
-        const model = gltf.scene;
-        model.position.set(0, 0, 0);
-        model.rotation.set(0, 0, 0);
-        // Raw size is ~22.7 x 3.62 x 9.68 -> scale 1.0 is true human scale!
-        model.scale.setScalar(1.0);
-        model.updateMatrixWorld(true);
-        const box = new THREE.Box3().setFromObject(model);
-        const ctr = new THREE.Vector3();
-        box.getCenter(ctr);
-        model.position.x += INTERIOR_ORIGIN.x - ctr.x;
-        model.position.z += INTERIOR_ORIGIN.z - ctr.z;
-        // Align WoodenFloor (raw y=0.424) right onto INTERIOR_ORIGIN.y
-        model.position.y += INTERIOR_ORIGIN.y - (box.min.y + 0.62);
-        model.traverse((obj) => {
-          if (obj.isMesh) {
-            obj.castShadow = false;
-            obj.receiveShadow = true;
-            obj.matrixAutoUpdate = false;
-            obj.updateMatrix();
-          }
-        });
-        interiorState.aptGroup.add(model);
-
-        const finalB = new THREE.Box3().setFromObject(model);
-        const aptBounds = {
-          minX: finalB.min.x + 0.9,
-          maxX: finalB.max.x - 0.9,
-          minZ: finalB.min.z + 0.9,
-          maxZ: finalB.max.z - 0.9,
-          floorY: INTERIOR_ORIGIN.y + 0.04,
-          ceilY: finalB.max.y - 0.35,
-          exitX: INTERIOR_ORIGIN.x,
-          exitZ: finalB.max.z - 1.1
-        };
-        interiorState.boundsMap.apartment = aptBounds;
-        interiorState.boundsMap.combo = Object.assign({}, aptBounds);
-        interiorState.aptLoaded = true;
-      },
-      undefined,
-      () => console.warn("Could not load soviet_apartment_interior_-_low_poly.glb")
-    );
-  }
-  buildInteriorPocket();
-
-  function enterHouse(door) {
-    if (!door || player.inCar || airState.mode !== "ground") return;
-    setAutoRun(false);
-    const useType = (door.interiorType === "combo" && interiorState.aptLoaded && interiorState.livingLoaded)
-      ? "combo"
-      : (door.interiorType === "apartment" && interiorState.aptLoaded)
-        ? "apartment"
-        : interiorState.livingLoaded
-          ? "living"
-          : (interiorState.aptLoaded ? "apartment" : door.interiorType);
-
-    interiorState.active = true;
-    interiorState.house = door;
-    interiorState.cooldown = 1.25;
-    interiorState.root.visible = true;
-    interiorState.livingGroup.visible = (useType === "living");
-    interiorState.aptGroup.visible = (useType === "apartment" || useType === "combo");
-    interiorState.comboLivingGroup.visible = (useType === "combo");
-
-    const b = interiorState.boundsMap[useType] || interiorState.boundsMap.living;
-    interiorState.bounds = b;
-    interiorState.exitMarker.position.set(b.exitX, b.floorY, b.exitZ + 0.55);
-
-    player.x = b.exitX;
-    player.z = b.exitZ - 1.6;
-    player.y = b.floorY;
-    player.vx = 0; player.vy = 0; player.vz = 0;
-    player.onGround = true;
-    player.yaw = Math.PI;
-    camYaw = Math.PI;
-    camPitch = 0.08;
-    camSnapFrames = 4;
-    camOffsetInit = false;
-    updateActionPadMode();
-    showToast(`Inside ${door.name}`, 1700);
-  }
-
-  function exitHouse() {
-    if (!interiorState.active) return;
-    const door = interiorState.house;
-    interiorState.active = false;
-    interiorState.root.visible = false;
-    interiorState.cooldown = 1.35;
-    setAutoRun(false);
-    if (door) {
-      player.x = door.exitX;
-      player.z = door.exitZ;
-      player.y = door.exitY;
-      player.yaw = door.exitYaw;
-      camYaw = door.exitYaw;
-    }
-    player.vx = 0; player.vy = 0; player.vz = 0;
-    player.onGround = true;
-    camPitch = 0.12;
-    camSnapFrames = 4;
-    camOffsetInit = false;
-    updateActionPadMode();
-    showToast("Back outside", 1400);
-  }
-
-  function tryToggleHouse() {
-    if (interiorState.active) {
-      exitHouse();
-      return true;
-    }
-    if (interiorState.nearDoor && !player.inCar && airState.mode === "ground") {
-      enterHouse(interiorState.nearDoor);
-      return true;
-    }
-    return false;
-  }
+  const _slideNrm = new THREE.Vector3();
 
   buildCustomHouseVillage();
 
@@ -2694,6 +2376,7 @@ function initGame() {
           tmpBox.setFromObject(obj);
           localBox.union(tmpBox);
           // Unattached master mesh kept strictly for zero-VRAM localized raycast inside ANY town's villas
+          obj._villaBox = tmpBox.clone().expandByScalar(1.4);
           freeVillaMeshes.push(obj);
         });
         if (localBox.isEmpty()) localBox.setFromObject(model);
@@ -3316,8 +2999,9 @@ function initGame() {
     if (!trees || trees.length === 0) return;
     const distMoved = Math.hypot(focusX - sakuraState.lastFocusX, focusZ - sakuraState.lastFocusZ);
     const yawDiff = Math.abs(Math.atan2(Math.sin(viewYaw - sakuraState.lastYaw), Math.cos(viewYaw - sakuraState.lastYaw)));
-    if (distMoved < 16 && yawDiff < 0.30 && sakuraState.lastAirMode === isAirborne) return;
+    if (distMoved < 20 && yawDiff < 0.36 && sakuraState.lastAirMode === isAirborne) return;
 
+    const airChanged = sakuraState.lastAirMode !== isAirborne;
     sakuraState.lastFocusX = focusX;
     sakuraState.lastFocusZ = focusZ;
     sakuraState.lastYaw = viewYaw;
@@ -3325,20 +3009,28 @@ function initGame() {
 
     const dummy = sakuraState.dummy;
     const useGlb = sakuraState.glbLoaded && !isAirborne && sakuraState.nearBarkIM && sakuraState.nearBlossomIM;
-    const nearSet = new Uint8Array(trees.length);
+    if (!sakuraState._nearSet || sakuraState._nearSet.length !== trees.length) {
+      sakuraState._nearSet = new Uint8Array(trees.length);
+      sakuraState._candidates = [];
+      sakuraState._prevNearKey = "";
+      sakuraState._lodReady = false;
+    }
+    const nearSet = sakuraState._nearSet;
+    nearSet.fill(0);
     let nearCount = 0;
+    let nearKey = "";
 
     if (useGlb) {
       const rSq = SAKURA_NEAR_RADIUS * SAKURA_NEAR_RADIUS;
       const bubbleSq = 55 * 55;
       const fwdX = Math.sin(viewYaw), fwdZ = Math.cos(viewYaw);
-      const candidates = [];
+      const candidates = sakuraState._candidates;
+      candidates.length = 0;
       for (let i = 0; i < trees.length; i++) {
         const tr = trees[i];
         const dx = tr.x - focusX, dz = tr.z - focusZ;
         const dSq = dx * dx + dz * dz;
         if (dSq > rSq) continue;
-        // Tighter forward view-cone + 55m bubble eliminates wasted alphaTest GLB trees behind camera
         if (dSq > bubbleSq) {
           const invLen = 1 / Math.sqrt(dSq);
           if ((dx * fwdX + dz * fwdZ) * invLen < 0.05) continue;
@@ -3355,29 +3047,34 @@ function initGame() {
       nearCount = Math.min(maxNear, candidates.length);
       for (let k = 0; k < nearCount; k++) {
         const idx = candidates[k].idx;
-        const tr = trees[idx];
         nearSet[idx] = 1;
-        dummy.position.set(tr.x, tr.y, tr.z);
-        dummy.rotation.set(tr.leanX, tr.yaw, tr.leanZ);
-        dummy.scale.setScalar(tr.scale);
-        dummy.updateMatrix();
-        sakuraState.nearBarkIM.setMatrixAt(k, dummy.matrix);
-        sakuraState.nearBlossomIM.setMatrixAt(k, dummy.matrix);
-        if (sakuraState.nearShadowIM) {
-          dummy.position.set(tr.x, tr.y + 0.30, tr.z);
-          dummy.rotation.set(0, 0, 0);
+        nearKey += idx + ",";
+      }
+      if (nearKey !== sakuraState._prevNearKey || airChanged) {
+        for (let k = 0; k < nearCount; k++) {
+          const tr = trees[candidates[k].idx];
+          dummy.position.set(tr.x, tr.y, tr.z);
+          dummy.rotation.set(tr.leanX, tr.yaw, tr.leanZ);
           dummy.scale.setScalar(tr.scale);
           dummy.updateMatrix();
-          sakuraState.nearShadowIM.setMatrixAt(k, dummy.matrix);
+          sakuraState.nearBarkIM.setMatrixAt(k, dummy.matrix);
+          sakuraState.nearBlossomIM.setMatrixAt(k, dummy.matrix);
+          if (sakuraState.nearShadowIM) {
+            dummy.position.set(tr.x, tr.y + 0.30, tr.z);
+            dummy.rotation.set(0, 0, 0);
+            dummy.scale.setScalar(tr.scale);
+            dummy.updateMatrix();
+            sakuraState.nearShadowIM.setMatrixAt(k, dummy.matrix);
+          }
         }
-      }
-      sakuraState.nearBarkIM.count = nearCount;
-      sakuraState.nearBlossomIM.count = nearCount;
-      sakuraState.nearBarkIM.instanceMatrix.needsUpdate = true;
-      sakuraState.nearBlossomIM.instanceMatrix.needsUpdate = true;
-      if (sakuraState.nearShadowIM) {
-        sakuraState.nearShadowIM.count = nearCount;
-        sakuraState.nearShadowIM.instanceMatrix.needsUpdate = true;
+        sakuraState.nearBarkIM.count = nearCount;
+        sakuraState.nearBlossomIM.count = nearCount;
+        sakuraState.nearBarkIM.instanceMatrix.needsUpdate = true;
+        sakuraState.nearBlossomIM.instanceMatrix.needsUpdate = true;
+        if (sakuraState.nearShadowIM) {
+          sakuraState.nearShadowIM.count = nearCount;
+          sakuraState.nearShadowIM.instanceMatrix.needsUpdate = true;
+        }
       }
     } else if (sakuraState.nearBarkIM && sakuraState.nearBlossomIM) {
       sakuraState.nearBarkIM.count = 0;
@@ -3385,7 +3082,11 @@ function initGame() {
       if (sakuraState.nearShadowIM) sakuraState.nearShadowIM.count = 0;
     }
 
-    // Distant & airplane view pink Sakura LOD (always covers all non-GLB trees seamlessly!)
+    if (sakuraState._lodReady && !airChanged && nearKey === sakuraState._prevNearKey) return;
+    sakuraState._prevNearKey = nearKey;
+    sakuraState._lodReady = true;
+
+    // Distant & airplane view pink Sakura LOD (only re-uploaded when near-tree set changes!)
     if (sakuraState.lodTrunkIM && sakuraState.lodCrownIM && sakuraState.lodCrownTopIM) {
       const maxLod = Math.min(
         sakuraState.lodTrunkIM.instanceMatrix.count,
@@ -3617,16 +3318,19 @@ function initGame() {
     lodTrunkIM.frustumCulled = false;
     lodTrunkIM.castShadow = false;
     lodTrunkIM.receiveShadow = false;
+    lodTrunkIM.matrixAutoUpdate = false;
 
     const lodCrownIM = new THREE.InstancedMesh(lodCrownGeo, lodCrownMat, total);
     lodCrownIM.frustumCulled = false;
     lodCrownIM.castShadow = false;
     lodCrownIM.receiveShadow = false;
+    lodCrownIM.matrixAutoUpdate = false;
 
     const lodCrownTopIM = new THREE.InstancedMesh(lodCrownGeo, lodCrownMat.clone(), total);
     lodCrownTopIM.frustumCulled = false;
     lodCrownTopIM.castShadow = false;
     lodCrownTopIM.receiveShadow = false;
+    lodCrownTopIM.matrixAutoUpdate = false;
 
     for (let i = 0; i < total; i++) {
       tmpCol.setHex(pinkPalette[i % pinkPalette.length]).convertSRGBToLinear();
@@ -3773,8 +3477,9 @@ function initGame() {
     if (!trees || trees.length === 0) return;
     const distMoved = Math.hypot(focusX - realisticState.lastFocusX, focusZ - realisticState.lastFocusZ);
     const yawDiff = Math.abs(Math.atan2(Math.sin(viewYaw - realisticState.lastYaw), Math.cos(viewYaw - realisticState.lastYaw)));
-    if (distMoved < 16 && yawDiff < 0.30 && realisticState.lastAirMode === isAirborne) return;
+    if (distMoved < 20 && yawDiff < 0.36 && realisticState.lastAirMode === isAirborne) return;
 
+    const airChanged = realisticState.lastAirMode !== isAirborne;
     realisticState.lastFocusX = focusX;
     realisticState.lastFocusZ = focusZ;
     realisticState.lastYaw = viewYaw;
@@ -3782,14 +3487,23 @@ function initGame() {
 
     const dummy = realisticState.dummy;
     const useGlb = realisticState.glbLoaded && !isAirborne && realisticState.nearIMs.length > 0;
-    const nearSet = new Uint8Array(trees.length);
+    if (!realisticState._nearSet || realisticState._nearSet.length !== trees.length) {
+      realisticState._nearSet = new Uint8Array(trees.length);
+      realisticState._candidates = [];
+      realisticState._prevNearKey = "";
+      realisticState._lodReady = false;
+    }
+    const nearSet = realisticState._nearSet;
+    nearSet.fill(0);
     let nearCount = 0;
+    let nearKey = "";
 
     if (useGlb) {
       const rSq = REALISTIC_NEAR_RADIUS * REALISTIC_NEAR_RADIUS;
       const bubbleSq = 55 * 55;
       const fwdX = Math.sin(viewYaw), fwdZ = Math.cos(viewYaw);
-      const candidates = [];
+      const candidates = realisticState._candidates;
+      candidates.length = 0;
       for (let i = 0; i < trees.length; i++) {
         const tr = trees[i];
         const dx = tr.x - focusX, dz = tr.z - focusZ;
@@ -3812,31 +3526,36 @@ function initGame() {
       nearCount = Math.min(maxNear, candidates.length);
       for (let k = 0; k < nearCount; k++) {
         const idx = candidates[k].idx;
-        const tr = trees[idx];
         nearSet[idx] = 1;
-        dummy.position.set(tr.x, tr.y, tr.z);
-        dummy.rotation.set(tr.leanX, tr.yaw, tr.leanZ);
-        dummy.scale.setScalar(tr.scale);
-        dummy.updateMatrix();
-        for (let m = 0; m < realisticState.nearIMs.length; m++) {
-          realisticState.nearIMs[m].setMatrixAt(k, dummy.matrix);
-        }
-        if (realisticState.nearShadowIM) {
-          dummy.position.set(tr.x, tr.y + 0.34, tr.z);
-          dummy.rotation.set(0, 0, 0);
+        nearKey += idx + ",";
+      }
+      if (nearKey !== realisticState._prevNearKey || airChanged) {
+        for (let k = 0; k < nearCount; k++) {
+          const tr = trees[candidates[k].idx];
+          dummy.position.set(tr.x, tr.y, tr.z);
+          dummy.rotation.set(tr.leanX, tr.yaw, tr.leanZ);
           dummy.scale.setScalar(tr.scale);
           dummy.updateMatrix();
-          realisticState.nearShadowIM.setMatrixAt(k, dummy.matrix);
+          for (let m = 0; m < realisticState.nearIMs.length; m++) {
+            realisticState.nearIMs[m].setMatrixAt(k, dummy.matrix);
+          }
+          if (realisticState.nearShadowIM) {
+            dummy.position.set(tr.x, tr.y + 0.34, tr.z);
+            dummy.rotation.set(0, 0, 0);
+            dummy.scale.setScalar(tr.scale);
+            dummy.updateMatrix();
+            realisticState.nearShadowIM.setMatrixAt(k, dummy.matrix);
+          }
         }
-      }
-      for (let m = 0; m < realisticState.nearIMs.length; m++) {
-        const im = realisticState.nearIMs[m];
-        im.count = nearCount;
-        im.instanceMatrix.needsUpdate = true;
-      }
-      if (realisticState.nearShadowIM) {
-        realisticState.nearShadowIM.count = nearCount;
-        realisticState.nearShadowIM.instanceMatrix.needsUpdate = true;
+        for (let m = 0; m < realisticState.nearIMs.length; m++) {
+          const im = realisticState.nearIMs[m];
+          im.count = nearCount;
+          im.instanceMatrix.needsUpdate = true;
+        }
+        if (realisticState.nearShadowIM) {
+          realisticState.nearShadowIM.count = nearCount;
+          realisticState.nearShadowIM.instanceMatrix.needsUpdate = true;
+        }
       }
     } else {
       for (let m = 0; m < realisticState.nearIMs.length; m++) {
@@ -3845,7 +3564,11 @@ function initGame() {
       if (realisticState.nearShadowIM) realisticState.nearShadowIM.count = 0;
     }
 
-    // Distant & airplane view lush green multi-crown LOD for all remaining realistic trees
+    if (realisticState._lodReady && !airChanged && nearKey === realisticState._prevNearKey) return;
+    realisticState._prevNearKey = nearKey;
+    realisticState._lodReady = true;
+
+    // Distant & airplane view lush green multi-crown LOD (only re-uploaded when near-tree set changes!)
     if (realisticState.lodTrunkIM && realisticState.lodCrownIM && realisticState.lodCrownTopIM) {
       const maxLod = Math.min(
         realisticState.lodTrunkIM.instanceMatrix.count,
@@ -3977,16 +3700,19 @@ function initGame() {
     lodTrunkIM.frustumCulled = false;
     lodTrunkIM.castShadow = false;
     lodTrunkIM.receiveShadow = false;
+    lodTrunkIM.matrixAutoUpdate = false;
 
     const lodCrownIM = new THREE.InstancedMesh(lodCrownGeo, lodCrownMat, total);
     lodCrownIM.frustumCulled = false;
     lodCrownIM.castShadow = false;
     lodCrownIM.receiveShadow = false;
+    lodCrownIM.matrixAutoUpdate = false;
 
     const lodCrownTopIM = new THREE.InstancedMesh(lodCrownGeo, lodCrownMat.clone(), total);
     lodCrownTopIM.frustumCulled = false;
     lodCrownTopIM.castShadow = false;
     lodCrownTopIM.receiveShadow = false;
+    lodCrownTopIM.matrixAutoUpdate = false;
 
     for (let i = 0; i < total; i++) {
       tmpCol.setHex(greenPalette[i % greenPalette.length]).convertSRGBToLinear();
@@ -4966,11 +4692,14 @@ function initGame() {
     }
   }
 
+  const _compassEl = document.getElementById("compass-bar");
+  const _compassTrackEl = document.getElementById("compass-track");
+  const _airLabelsWrap = document.getElementById("air-labels");
   function updateAirHudOverlays() {
     const inAir = airState.mode !== "ground";
-    const compassEl = document.getElementById("compass-bar");
-    const trackEl = document.getElementById("compass-track");
-    const labelsWrap = document.getElementById("air-labels");
+    const compassEl = _compassEl;
+    const trackEl = _compassTrackEl;
+    const labelsWrap = _airLabelsWrap;
     if (!inAir) {
       compassEl.classList.remove("visible");
       labelsWrap.classList.remove("visible");
@@ -5349,34 +5078,46 @@ function initGame() {
     showToast("Landed in Kushinagar! Tap Home for Ekana Stadium & Car", 2400);
   }
 
-  // Tire dust & water wake splash particles
+  // Tire dust & water wake splash particles (pooled -> zero material clone/dispose GC churn!)
   const dustParticles = [];
+  const _dustPool = [];
   const dustGeo = new THREE.SphereGeometry(0.28, 5, 4);
-  const dustMat = new THREE.MeshBasicMaterial({ color: lc(0xd4bfa0), transparent: true, opacity: 0.42 });
-  const splashMat = new THREE.MeshBasicMaterial({ color: lc(0xdff8ff), transparent: true, opacity: 0.56 });
+  const dustColorHex = lc(0xd4bfa0);
+  const splashColorHex = lc(0xdff8ff);
+  function _acquireParticleMesh(isSplash, scale) {
+    let m = _dustPool.pop();
+    if (!m) {
+      m = new THREE.Mesh(dustGeo, new THREE.MeshBasicMaterial({ color: dustColorHex, transparent: true, opacity: 0.36 }));
+      scene.add(m);
+    }
+    m.material.color.copy(isSplash ? splashColorHex : dustColorHex);
+    m.material.opacity = isSplash ? 0.56 : 0.36;
+    m.scale.setScalar(scale);
+    m.visible = true;
+    return m;
+  }
   function spawnDust(x, z) {
-    if (dustParticles.length > 44) return;
-    const m = new THREE.Mesh(dustGeo, dustMat.clone());
+    if (dustParticles.length >= 40) return;
+    const m = _acquireParticleMesh(false, 1.0);
     m.position.set(x, getGroundY(x, z) + 0.22, z);
-    scene.add(m);
     dustParticles.push({ mesh: m, life: 0.55, maxLife: 0.55, vy: 0.9 + Math.random() * 0.6, maxAlpha: 0.36 });
   }
   function spawnSplash(x, wy, z, scale = 1.0) {
-    if (dustParticles.length > 48) return;
-    const m = new THREE.Mesh(dustGeo, splashMat.clone());
-    m.scale.setScalar(scale);
+    if (dustParticles.length >= 44) return;
+    const m = _acquireParticleMesh(true, scale);
     m.position.set(x, wy + 0.14, z);
-    scene.add(m);
     dustParticles.push({ mesh: m, life: 0.62, maxLife: 0.62, vy: 1.5 + Math.random() * 1.4, maxAlpha: 0.58 });
   }
 
   // =========================================================================
-  // 9. COLLISION RESOLUTION (Circle vs AABB sliding)
+  // 9. COLLISION RESOLUTION (Circle vs AABB sliding, zero-allocation)
   // =========================================================================
+  const _colRes = { x: 0, z: 0, hit: false };
   function resolveCircleColliders(entityX, entityZ, radius) {
     let x = clamp(entityX, -PLAY_LIMIT, PLAY_LIMIT);
     let z = clamp(entityZ, -PLAY_LIMIT, PLAY_LIMIT);
     let hit = false;
+    const rSq = radius * radius;
 
     for (let i = 0; i < colliders.length; i++) {
       const c = colliders[i];
@@ -5385,7 +5126,7 @@ function initGame() {
       const dx = x - closestX;
       const dz = z - closestZ;
       const distSq = dx * dx + dz * dz;
-      if (distSq < radius * radius) {
+      if (distSq < rSq) {
         hit = true;
         if (distSq > 1e-6) {
           const dist = Math.sqrt(distSq);
@@ -5393,7 +5134,6 @@ function initGame() {
           x += (dx / dist) * push;
           z += (dz / dist) * push;
         } else {
-          // Inside AABB fallback: push out along nearest face
           const dL = x - c.minX, dR = c.maxX - x, dT = z - c.minZ, dB = c.maxZ - z;
           const m = Math.min(dL, dR, dT, dB);
           if (m === dL) x = c.minX - radius;
@@ -5403,7 +5143,8 @@ function initGame() {
         }
       }
     }
-    return { x, z, hit };
+    _colRes.x = x; _colRes.z = z; _colRes.hit = hit;
+    return _colRes;
   }
 
   // =========================================================================
@@ -5501,10 +5242,6 @@ function initGame() {
     const centerPill = document.getElementById("center-pill");
     const joy = document.getElementById("joystick-zone");
 
-    const dBtnAll = document.getElementById("btn-door");
-    if (dBtnAll && (airState.mode !== "ground" || player.inCar)) {
-      dBtnAll.classList.remove("visible", "highlight");
-    }
 
     if (airState.mode === "plane") {
       touchState.autoRun = false;
@@ -5557,24 +5294,10 @@ function initGame() {
       jLabel.textContent = "JUMP";
       if (jIcon) jIcon.innerHTML = JUMP_ARROW_SVG;
       jBtn.classList.remove("sky-cta", "eject-pos");
-      cBtn.classList.toggle("hidden-in-air", interiorState.active);
+      cBtn.classList.remove("hidden-in-air");
       rBtn.classList.remove("hidden-in-air");
       joy.classList.remove("hidden-in-air");
       centerPill.classList.remove("hidden-in-air");
-      const dBtn = document.getElementById("btn-door");
-      const dLabel = document.getElementById("btn-door-label");
-      if (dBtn && dLabel) {
-        if (interiorState.active) {
-          dBtn.classList.add("visible", "highlight");
-          dLabel.textContent = "EXIT";
-        } else if (interiorState.nearDoor) {
-          dBtn.classList.add("visible", "highlight");
-          dLabel.textContent = "ENTER";
-        } else {
-          dBtn.classList.remove("visible", "highlight");
-          dLabel.textContent = "ENTER";
-        }
-      }
       cLabel.textContent = "CAR";
       rLabel.textContent = touchState.autoRun ? "STOP" : "RUN";
       rBtn.classList.toggle("active", touchState.autoRun);
@@ -5650,7 +5373,7 @@ function initGame() {
     if (e.repeat) return;
     if (k === "Space" && isPlaying) touchState.jumpPressed = true;
     if (k === "KeyE") {
-      if (!tryToggleHouse()) tryToggleCar();
+      tryToggleCar();
     }
     if (k === "KeyC") cycleCamera();
     if (k === "KeyR" && isPlaying) respawnAtTemple();
@@ -5757,13 +5480,6 @@ function initGame() {
     });
   });
 
-  const btnDoorEl = document.getElementById("btn-door");
-  if (btnDoorEl) {
-    btnDoorEl.addEventListener("pointerdown", (e) => {
-      e.preventDefault(); e.stopPropagation();
-      tryToggleHouse();
-    });
-  }
   document.getElementById("btn-car").addEventListener("pointerdown", (e) => {
     e.preventDefault(); e.stopPropagation();
     tryToggleCar();
@@ -5771,7 +5487,6 @@ function initGame() {
   document.getElementById("prompt-pill").addEventListener("click", () => {
     if (airState.mode === "plane") jumpFromPlane();
     else if (airState.mode === "skydive") openParachute();
-    else if (interiorState.active || interiorState.nearDoor) tryToggleHouse();
     else tryToggleCar();
   });
 
@@ -5796,41 +5511,45 @@ function initGame() {
   // =========================================================================
   // 11. MINIMAP RENDERER (Crisp high-DPI corner canvas)
   // =========================================================================
+  const mmWrapEl = document.getElementById("minimap-wrap");
   const mmCanvas = document.getElementById("minimap-canvas");
   const mmCtx = mmCanvas.getContext("2d");
+  const _mmDpr = Math.min(window.devicePixelRatio || 1, 2);
+  let _mmLastX = 1e9, _mmLastZ = 1e9, _mmLastYaw = 1e9, _mmLastRange = -1, _mmLastCar = null;
 
   function renderMinimap() {
-    const wrap = document.getElementById("minimap-wrap");
-    const size = wrap.clientWidth || 128;
-    const dpr = Math.min(window.devicePixelRatio || 1, 2);
-    if (mmCanvas.width !== Math.round(size * dpr)) {
-      mmCanvas.width = Math.round(size * dpr);
-      mmCanvas.height = Math.round(size * dpr);
-    }
-    const ctx = mmCtx;
-    ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
-
-    const cx = size / 2;
-    const cy = size / 2;
-    const scale = (size * 0.5) / minimapRange;
     const refX = player.inCar ? car.x : player.x;
     const refZ = player.inCar ? car.z : player.z;
     const refYaw = player.inCar ? car.yaw : player.yaw;
-
-    function toMM(wx, wz) {
-      return [cx + (wx - refX) * scale, cy + (wz - refZ) * scale];
+    if (!airState.planeActive && _mmLastRange === minimapRange && _mmLastCar === player.inCar &&
+        Math.hypot(refX - _mmLastX, refZ - _mmLastZ) < 0.6 && Math.abs(refYaw - _mmLastYaw) < 0.04) {
+      return;
     }
+    _mmLastX = refX; _mmLastZ = refZ; _mmLastYaw = refYaw; _mmLastRange = minimapRange; _mmLastCar = player.inCar;
+
+    const size = mmWrapEl.clientWidth || 128;
+    const pxW = Math.round(size * _mmDpr);
+    if (mmCanvas.width !== pxW) {
+      mmCanvas.width = pxW;
+      mmCanvas.height = pxW;
+    }
+    const ctx = mmCtx;
+    ctx.setTransform(_mmDpr, 0, 0, _mmDpr, 0, 0);
+
+    const cx = size * 0.5;
+    const cy = size * 0.5;
+    const scale = cx / minimapRange;
 
     // Deep Erangel ocean blue backdrop + organic olive island silhouette
     ctx.fillStyle = "#163949";
     ctx.fillRect(0, 0, size, size);
 
-    ctx.save();
     ctx.beginPath();
-    for (let deg = 0; deg <= 360; deg += 6) {
-      const a = (deg * Math.PI) / 180;
+    for (let deg = 0; deg <= 360; deg += 9) {
+      const a = deg * 0.0174532925;
       const cr = getIslandCoastRadius(a) - 40;
-      const [ix, iy] = toMM(Math.cos(a) * cr, Math.sin(a) * cr);
+      const ix = cx + (Math.cos(a) * cr - refX) * scale;
+      const iy = cy + (Math.sin(a) * cr - refZ) * scale;
       if (deg === 0) ctx.moveTo(ix, iy);
       else ctx.lineTo(ix, iy);
     }
@@ -5840,7 +5559,6 @@ function initGame() {
     ctx.strokeStyle = "rgba(196, 180, 140, 0.55)";
     ctx.lineWidth = 2;
     ctx.stroke();
-    ctx.restore();
 
     // Subtle distance rings
     ctx.strokeStyle = "rgba(255,248,234,0.08)";
@@ -5852,15 +5570,13 @@ function initGame() {
     // Landuse zones (residential / farmland)
     const zones = mapData.zones || [];
     for (let i = 0; i < zones.length; i++) {
-      const z = zones[i];
-      if (z.points.length < 3) continue;
-      ctx.fillStyle = z.kind === "farmland" ? "rgba(154,164,98,0.28)" : "rgba(201,188,160,0.18)";
+      const pts = zones[i].points;
+      if (pts.length < 3) continue;
+      ctx.fillStyle = zones[i].kind === "farmland" ? "rgba(154,164,98,0.28)" : "rgba(201,188,160,0.18)";
       ctx.beginPath();
-      const [sx, sy] = toMM(z.points[0].x, z.points[0].z);
-      ctx.moveTo(sx, sy);
-      for (let j = 1; j < z.points.length; j++) {
-        const [px, py] = toMM(z.points[j].x, z.points[j].z);
-        ctx.lineTo(px, py);
+      ctx.moveTo(cx + (pts[0].x - refX) * scale, cy + (pts[0].z - refZ) * scale);
+      for (let j = 1; j < pts.length; j++) {
+        ctx.lineTo(cx + (pts[j].x - refX) * scale, cy + (pts[j].z - refZ) * scale);
       }
       ctx.closePath();
       ctx.fill();
@@ -5872,11 +5588,9 @@ function initGame() {
       const pts = mapData.greens[i].points;
       if (pts.length < 3) continue;
       ctx.beginPath();
-      const [sx, sy] = toMM(pts[0].x, pts[0].z);
-      ctx.moveTo(sx, sy);
+      ctx.moveTo(cx + (pts[0].x - refX) * scale, cy + (pts[0].z - refZ) * scale);
       for (let j = 1; j < pts.length; j++) {
-        const [px, py] = toMM(pts[j].x, pts[j].z);
-        ctx.lineTo(px, py);
+        ctx.lineTo(cx + (pts[j].x - refX) * scale, cy + (pts[j].z - refZ) * scale);
       }
       ctx.closePath();
       ctx.fill();
@@ -5887,13 +5601,12 @@ function initGame() {
     ctx.strokeStyle = "#2e7f96";
     for (let i = 0; i < mapData.waters.length; i++) {
       const w = mapData.waters[i];
-      if (w.points.length < 2) continue;
+      const pts = w.points;
+      if (pts.length < 2) continue;
       ctx.beginPath();
-      const [sx, sy] = toMM(w.points[0].x, w.points[0].z);
-      ctx.moveTo(sx, sy);
-      for (let j = 1; j < w.points.length; j++) {
-        const [px, py] = toMM(w.points[j].x, w.points[j].z);
-        ctx.lineTo(px, py);
+      ctx.moveTo(cx + (pts[0].x - refX) * scale, cy + (pts[0].z - refZ) * scale);
+      for (let j = 1; j < pts.length; j++) {
+        ctx.lineTo(cx + (pts[j].x - refX) * scale, cy + (pts[j].z - refZ) * scale);
       }
       if (w.isLine) {
         ctx.lineWidth = Math.max(2, (w.width || 9) * scale);
@@ -5909,59 +5622,64 @@ function initGame() {
     ctx.lineJoin = "round";
     for (let i = 0; i < mapData.roads.length; i++) {
       const r = mapData.roads[i];
-      if (r.points.length < 2) continue;
+      const pts = r.points;
+      if (pts.length < 2) continue;
       ctx.strokeStyle = (r.type === "primary" || r.type === "trunk" || r.type === "motorway")
         ? "#e8dfc7"
         : (r.type === "secondary" || r.type === "tertiary") ? "#b5afa0" : "rgba(180,175,160,0.6)";
       ctx.lineWidth = Math.max(1.2, getRoadWidth(r.type) * scale * 0.9);
       ctx.beginPath();
-      const [sx, sy] = toMM(r.points[0].x, r.points[0].z);
-      ctx.moveTo(sx, sy);
-      for (let j = 1; j < r.points.length; j++) {
-        const [px, py] = toMM(r.points[j].x, r.points[j].z);
-        ctx.lineTo(px, py);
+      ctx.moveTo(cx + (pts[0].x - refX) * scale, cy + (pts[0].z - refZ) * scale);
+      for (let j = 1; j < pts.length; j++) {
+        ctx.lineTo(cx + (pts[j].x - refX) * scale, cy + (pts[j].z - refZ) * scale);
       }
       ctx.stroke();
     }
 
     // Buildings (gold highlight for sacred temple/stupa/shrine structures)
+    const cull = minimapRange + 80;
     for (let i = 0; i < mapData.buildings.length; i++) {
       const b = mapData.buildings[i];
-      if (Math.abs(b.minX - refX) > minimapRange + 80 && Math.abs(b.maxX - refX) > minimapRange + 80) continue;
-      if (Math.abs(b.minZ - refZ) > minimapRange + 80 && Math.abs(b.maxZ - refZ) > minimapRange + 80) continue;
-      const [bx1, by1] = toMM(b.minX, b.minZ);
-      const [bx2, by2] = toMM(b.maxX, b.maxZ);
+      if (Math.abs(b.minX - refX) > cull && Math.abs(b.maxX - refX) > cull) continue;
+      if (Math.abs(b.minZ - refZ) > cull && Math.abs(b.maxZ - refZ) > cull) continue;
+      const bx1 = cx + (b.minX - refX) * scale;
+      const by1 = cy + (b.minZ - refZ) * scale;
+      const bw = (b.maxX - b.minX) * scale;
+      const bh = (b.maxZ - b.minZ) * scale;
       ctx.fillStyle = b.isSacred ? "rgba(245, 197, 66, 0.9)" : "rgba(218, 187, 146, 0.72)";
-      ctx.fillRect(bx1, by1, Math.max(2.0, bx2 - bx1), Math.max(2.0, by2 - by1));
+      ctx.fillRect(bx1, by1, bw > 2.0 ? bw : 2.0, bh > 2.0 ? bh : 2.0);
     }
 
-    // Custom 3-house village footprints on minimap
+    // Custom village house footprints on minimap
+    ctx.fillStyle = "rgba(255, 224, 150, 0.92)";
     for (let i = 0; i < customHouseMinimapRects.length; i++) {
       const ch = customHouseMinimapRects[i];
-      if (Math.abs(ch.minX - refX) > minimapRange + 80 && Math.abs(ch.maxX - refX) > minimapRange + 80) continue;
-      if (Math.abs(ch.minZ - refZ) > minimapRange + 80 && Math.abs(ch.maxZ - refZ) > minimapRange + 80) continue;
-      const [bx1, by1] = toMM(ch.minX, ch.minZ);
-      const [bx2, by2] = toMM(ch.maxX, ch.maxZ);
-      ctx.fillStyle = "rgba(255, 224, 150, 0.92)";
-      ctx.fillRect(bx1, by1, Math.max(2.5, bx2 - bx1), Math.max(2.5, by2 - by1));
+      if (Math.abs(ch.minX - refX) > cull && Math.abs(ch.maxX - refX) > cull) continue;
+      if (Math.abs(ch.minZ - refZ) > cull && Math.abs(ch.maxZ - refZ) > cull) continue;
+      const bx1 = cx + (ch.minX - refX) * scale;
+      const by1 = cy + (ch.minZ - refZ) * scale;
+      const bw = (ch.maxX - ch.minX) * scale;
+      const bh = (ch.maxZ - ch.minZ) * scale;
+      ctx.fillRect(bx1, by1, bw > 2.5 ? bw : 2.5, bh > 2.5 ? bh : 2.5);
     }
 
     // Manhattan Bridge deck on minimap
     if (bridgeRuntime.minimapRect) {
       const br = bridgeRuntime.minimapRect;
-      const [bx1, by1] = toMM(br.minX, br.minZ);
-      const [bx2, by2] = toMM(br.maxX, br.maxZ);
+      const bx1 = cx + (br.minX - refX) * scale;
+      const by1 = cy + (br.minZ - refZ) * scale;
+      const bw = Math.max(3.0, (br.maxX - br.minX) * scale);
+      const bh = Math.max(4.0, (br.maxZ - br.minZ) * scale);
       ctx.fillStyle = "rgba(116, 178, 224, 0.92)";
-      ctx.fillRect(bx1, by1, Math.max(3.0, bx2 - bx1), Math.max(4.0, by2 - by1));
+      ctx.fillRect(bx1, by1, bw, bh);
       ctx.strokeStyle = "#1b3648";
       ctx.lineWidth = 1;
-      ctx.strokeRect(bx1, by1, Math.max(3.0, bx2 - bx1), Math.max(4.0, by2 - by1));
+      ctx.strokeRect(bx1, by1, bw, bh);
     }
 
     // Golden Temple landmark marker
-    const [tx, ty] = toMM(TEMPLE_POS.x, TEMPLE_POS.z);
-    const clTx = clamp(tx, 10, size - 10);
-    const clTy = clamp(ty, 10, size - 10);
+    const clTx = clamp(cx + (TEMPLE_POS.x - refX) * scale, 10, size - 10);
+    const clTy = clamp(cy + (TEMPLE_POS.z - refZ) * scale, 10, size - 10);
     ctx.fillStyle = "#f5b727";
     ctx.beginPath();
     ctx.arc(clTx, clTy, 5.2, 0, Math.PI * 2);
@@ -5972,7 +5690,8 @@ function initGame() {
 
     // Car marker when walking
     if (!player.inCar) {
-      const [carX, carY] = toMM(car.x, car.z);
+      const carX = cx + (car.x - refX) * scale;
+      const carY = cy + (car.z - refZ) * scale;
       if (carX >= 4 && carX <= size - 4 && carY >= 4 && carY <= size - 4) {
         ctx.save();
         ctx.translate(carX, carY);
@@ -5988,19 +5707,18 @@ function initGame() {
 
     // Airplane flight corridor line & plane icon while active
     if (airState.planeActive) {
-      const [sx, sy] = toMM(airState.startX, airState.startZ);
-      const [ex, ey] = toMM(airState.endX, airState.endZ);
       ctx.save();
       ctx.setLineDash([4, 4]);
       ctx.strokeStyle = "rgba(255, 240, 180, 0.72)";
       ctx.lineWidth = 1.6;
       ctx.beginPath();
-      ctx.moveTo(sx, sy);
-      ctx.lineTo(ex, ey);
+      ctx.moveTo(cx + (airState.startX - refX) * scale, cy + (airState.startZ - refZ) * scale);
+      ctx.lineTo(cx + (airState.endX - refX) * scale, cy + (airState.endZ - refZ) * scale);
       ctx.stroke();
       ctx.restore();
 
-      const [px, py] = toMM(airState.planeX, airState.planeZ);
+      const px = cx + (airState.planeX - refX) * scale;
+      const py = cy + (airState.planeZ - refZ) * scale;
       if (px >= -12 && px <= size + 12 && py >= -12 && py <= size + 12) {
         ctx.save();
         ctx.translate(px, py);
@@ -6009,22 +5727,10 @@ function initGame() {
         ctx.strokeStyle = "#16241b";
         ctx.lineWidth = 1.3;
         ctx.beginPath();
-        ctx.moveTo(0, -10);
-        ctx.lineTo(2.1, -3);
-        ctx.lineTo(10, 1.5);
-        ctx.lineTo(10, 4);
-        ctx.lineTo(2.1, 2);
-        ctx.lineTo(1.8, 7.5);
-        ctx.lineTo(4.5, 9.8);
-        ctx.lineTo(4.5, 11.2);
-        ctx.lineTo(0, 9.8);
-        ctx.lineTo(-4.5, 11.2);
-        ctx.lineTo(-4.5, 9.8);
-        ctx.lineTo(-1.8, 7.5);
-        ctx.lineTo(-2.1, 2);
-        ctx.lineTo(-10, 4);
-        ctx.lineTo(-10, 1.5);
-        ctx.lineTo(-2.1, -3);
+        ctx.moveTo(0, -10); ctx.lineTo(2.1, -3); ctx.lineTo(10, 1.5); ctx.lineTo(10, 4);
+        ctx.lineTo(2.1, 2); ctx.lineTo(1.8, 7.5); ctx.lineTo(4.5, 9.8); ctx.lineTo(4.5, 11.2);
+        ctx.lineTo(0, 9.8); ctx.lineTo(-4.5, 11.2); ctx.lineTo(-4.5, 9.8); ctx.lineTo(-1.8, 7.5);
+        ctx.lineTo(-2.1, 2); ctx.lineTo(-10, 4); ctx.lineTo(-10, 1.5); ctx.lineTo(-2.1, -3);
         ctx.closePath();
         ctx.fill();
         ctx.stroke();
@@ -6036,15 +5742,12 @@ function initGame() {
     if (airState.mode !== "plane") {
       ctx.save();
       ctx.translate(cx, cy);
-      ctx.rotate(-refYaw + Math.PI); // aligns nose with heading
+      ctx.rotate(-refYaw + Math.PI);
       ctx.fillStyle = airState.mode === "ground" ? "#fff9eb" : "#f5b727";
       ctx.strokeStyle = "#122017";
       ctx.lineWidth = 1.6;
       ctx.beginPath();
-      ctx.moveTo(0, -8);
-      ctx.lineTo(5.8, 6.5);
-      ctx.lineTo(0, 3.2);
-      ctx.lineTo(-5.8, 6.5);
+      ctx.moveTo(0, -8); ctx.lineTo(5.8, 6.5); ctx.lineTo(0, 3.2); ctx.lineTo(-5.8, 6.5);
       ctx.closePath();
       ctx.fill();
       ctx.stroke();
@@ -6059,9 +5762,16 @@ function initGame() {
   let frameCount = 0;
   let titleOrbitAngle = 0.55;
   let dustTimer = 0;
+  let _lastSunSnapX = 1e9, _lastSunSnapZ = 1e9;
+  const _wheelGrounds = [0, 0, 0, 0];
+  const _nearbyZoneMeshes = [];
+  function setTextCached(el, txt) {
+    if (el && el._txt !== txt) { el._txt = txt; el.textContent = txt; }
+  }
 
   const promptEl = document.getElementById("prompt-pill");
   const btnCarEl = document.getElementById("btn-car");
+  const landmarkNameEl = document.getElementById("landmark-name");
   const distEl = document.getElementById("landmark-dist");
   const speedValEl = document.getElementById("speed-val");
   const altModeEl = document.getElementById("alt-mode");
@@ -6160,7 +5870,7 @@ function initGame() {
       altModeEl.textContent = "PLANE";
       altValEl.textContent = `${Math.round(airState.planeY)}m`;
       promptEl.classList.add("visible");
-      promptEl.textContent = touchState.active ? "Tap EJECT to jump anywhere" : "Press Space to EJECT anywhere";
+      setTextCached(promptEl, touchState.active ? "Tap EJECT to jump anywhere" : "Press Space to EJECT anywhere");
       if (jumpJustPressed) jumpFromPlane();
     } else if (airState.mode === "skydive") {
       // ---- Free-fall Skydive Steering ----
@@ -6204,7 +5914,7 @@ function initGame() {
       altModeEl.textContent = "SKYDIVE";
       altValEl.textContent = `${Math.round(agl)}m`;
       promptEl.classList.add("visible");
-      promptEl.textContent = touchState.active ? "Tap CHUTE to open parachute" : "Press Space to open parachute";
+      setTextCached(promptEl, touchState.active ? "Tap CHUTE to open parachute" : "Press Space to open parachute");
 
       // Aerodynamic forward tilt dive pose
       player.mesh.position.set(player.x, player.y, player.z);
@@ -6256,7 +5966,7 @@ function initGame() {
       const agl = Math.max(0, player.y - groundY);
       altModeEl.textContent = "GLIDE";
       altValEl.textContent = `${Math.round(agl)}m`;
-      promptEl.classList.remove("visible");
+      if (player._lastNearCar !== false) { player._lastNearCar = false; promptEl.classList.remove("visible"); }
 
       // Gentle sway & turn banking beneath canopy
       const sway = Math.sin(t * 1.9) * 0.045;
@@ -6320,12 +6030,13 @@ function initGame() {
       // Exact rendered-triangle ground heights under car center & all 4 wheels
       const centerGroundY = getGroundY(car.x, car.z, car.y);
       const waterY = getWaterSurfaceY(car.x, car.z);
-      const wheelGrounds = car.wheels.map((w) => {
+      for (let wi = 0; wi < car.wheels.length; wi++) {
+        const w = car.wheels[wi];
         const wx = car.x + rightX * w.lx + fx * w.lz;
         const wz = car.z + rightZ * w.lx + fz * w.lz;
-        return getGroundY(wx, wz, car.y);
-      });
-      const flG = wheelGrounds[0], frG = wheelGrounds[1], rlG = wheelGrounds[2], rrG = wheelGrounds[3];
+        _wheelGrounds[wi] = getGroundY(wx, wz, car.y);
+      }
+      const flG = _wheelGrounds[0], frG = _wheelGrounds[1], rlG = _wheelGrounds[2], rrG = _wheelGrounds[3];
       const avg4G = (flG + frG + rlG + rrG) * 0.25;
       const supportGroundY = Math.max(centerGroundY, avg4G, (flG + rrG) * 0.5, (frG + rlG) * 0.5);
       const overWater = waterY > supportGroundY + 0.14;
@@ -6434,7 +6145,8 @@ function initGame() {
       }
 
       // Independent per-wheel suspension keeps every tire seated cleanly on uneven bumps
-      car.wheels.forEach((w, idx) => {
+      for (let idx = 0; idx < car.wheels.length; idx++) {
+        const w = car.wheels[idx];
         w.spinGroup.rotation.x += (car.speed / 0.4) * dt;
         if (w.front) w.pivot.rotation.y = car.steer;
         let targetWy = w.baseY;
@@ -6443,14 +6155,18 @@ function initGame() {
         } else if (car.inWater) {
           targetWy = w.baseY - 0.06;
         } else {
-          const wheelOffset = clamp(wheelGrounds[idx] - car.y, -0.18, 0.24);
+          const wheelOffset = clamp(_wheelGrounds[idx] - car.y, -0.18, 0.24);
           targetWy = clamp(w.baseY + wheelOffset, 0.24, 0.64);
         }
         w.pivot.position.y = lerp(w.pivot.position.y, targetWy, clamp(dt * 18, 0, 1));
-      });
-      car.brakeLights.forEach((bl) => {
-        bl.material.color.setHex(handbrake || throttle < -0.1 ? 0xff2b2b : 0x6b1616).convertSRGBToLinear();
-      });
+      }
+      const brakeOn = handbrake || throttle < -0.1;
+      if (car._lastBrakeOn !== brakeOn) {
+        car._lastBrakeOn = brakeOn;
+        for (let bi = 0; bi < car.brakeLights.length; bi++) {
+          car.brakeLights[bi].material.color.setHex(brakeOn ? 0xff2b2b : 0x6b1616).convertSRGBToLinear();
+        }
+      }
 
       // Dust trail on land, foamy aqua wake splashes when swimming!
       dustTimer += dt;
@@ -6468,9 +6184,12 @@ function initGame() {
 
       // Sync player location
       player.x = car.x; player.y = car.y; player.z = car.z; player.yaw = car.yaw;
-      speedValEl.textContent = String(Math.round(Math.abs(car.speed) * 3.6));
-      promptEl.classList.remove("visible");
-      btnCarEl.classList.remove("highlight");
+      setTextCached(speedValEl, String(Math.round(Math.abs(car.speed) * 3.6)));
+      if (player._lastNearCar !== false) {
+        player._lastNearCar = false;
+        promptEl.classList.remove("visible");
+        btnCarEl.classList.remove("highlight");
+      }
 
       // Smooth auto-follow camera behind car when not orbiting manually
       if (camManualTimer <= 0 && Math.abs(car.speed) > 1.0) {
@@ -6531,24 +6250,10 @@ function initGame() {
         justJumped = true;
       }
 
-      if (interiorState.cooldown > 0) interiorState.cooldown = Math.max(0, interiorState.cooldown - dt);
-
       let groundY;
       let waterY = -999;
       let inWaterPlayer = false;
-      if (interiorState.active) {
-        const b = interiorState.bounds;
-        player.x = clamp(player.x + player.vx * dt, b.minX, b.maxX);
-        player.z = clamp(player.z + player.vz * dt, b.minZ, b.maxZ);
-        groundY = b.floorY;
-        player.vy -= 22.5 * dt;
-        player.y += player.vy * dt;
-        if (player.y <= groundY) {
-          player.y = groundY;
-          player.vy = 0;
-          player.onGround = true;
-        }
-      } else {
+      {
         let nextX = player.x + player.vx * dt;
         let nextZ = player.z + player.vz * dt;
 
@@ -6564,20 +6269,52 @@ function initGame() {
           }
         }
         const activeZoneMeshes = activeVillaZone ? (activeVillaZone.meshes || freeVillaMeshes) : null;
+        let nearbyZoneMeshes = null;
         if (activeVillaZone && activeZoneMeshes && activeZoneMeshes.length > 0) {
+          const lx = player.x - activeVillaZone.ox;
+          const ly = player.y - activeVillaZone.oy;
+          const lz = player.z - activeVillaZone.oz;
+          _nearbyZoneMeshes.length = 0;
+          for (let mi = 0; mi < activeZoneMeshes.length; mi++) {
+            const m = activeZoneMeshes[mi];
+            const b = m._villaBox;
+            if (!b || (lx >= b.min.x && lx <= b.max.x && lz >= b.min.z && lz <= b.max.z && ly >= b.min.y - 2.0 && ly <= b.max.y + 2.0)) {
+              _nearbyZoneMeshes.push(m);
+            }
+          }
+          nearbyZoneMeshes = _nearbyZoneMeshes;
+        }
+        if (activeVillaZone && nearbyZoneMeshes && nearbyZoneMeshes.length > 0) {
           const mdx = nextX - player.x;
           const mdz = nextZ - player.z;
           const mLen = Math.hypot(mdx, mdz);
-          if (mLen > 0.002) {
+          if (mLen > 0.005) {
             freeVillaRayOrigin.set(player.x - activeVillaZone.ox, player.y + 1.25 - activeVillaZone.oy, player.z - activeVillaZone.oz);
             freeVillaRayDir.set(mdx / mLen, 0, mdz / mLen);
             freeVillaRaycaster.set(freeVillaRayOrigin, freeVillaRayDir);
             freeVillaRaycaster.near = 0.05;
             freeVillaRaycaster.far = mLen + player.radius + 0.12;
-            const wallHits = freeVillaRaycaster.intersectObjects(activeZoneMeshes, false);
+            const wallHits = freeVillaRaycaster.intersectObjects(nearbyZoneMeshes, false);
             if (wallHits && wallHits.length > 0) {
-              nextX = player.x;
-              nextZ = player.z;
+              const h0 = wallHits[0];
+              if (h0.face && h0.face.normal) {
+                _slideNrm.copy(h0.face.normal).transformDirection(h0.object.matrixWorld);
+                _slideNrm.y = 0;
+                const nLen = Math.hypot(_slideNrm.x, _slideNrm.z);
+                if (nLen > 0.05) {
+                  _slideNrm.x /= nLen; _slideNrm.z /= nLen;
+                  let dot = mdx * _slideNrm.x + mdz * _slideNrm.z;
+                  if (dot > 0) { _slideNrm.x = -_slideNrm.x; _slideNrm.z = -_slideNrm.z; dot = -dot; }
+                  nextX = player.x + (mdx - _slideNrm.x * dot) * 0.92;
+                  nextZ = player.z + (mdz - _slideNrm.z * dot) * 0.92;
+                } else {
+                  nextX = player.x;
+                  nextZ = player.z;
+                }
+              } else {
+                nextX = player.x;
+                nextZ = player.z;
+              }
             }
           }
         }
@@ -6586,18 +6323,24 @@ function initGame() {
         player.x = col.x; player.z = col.z;
 
         groundY = getGroundY(player.x, player.z, player.y);
-        // Real floor & staircase raycast support inside the active town's walkable houses (Modern Villas & Red Cottage)
-        if (activeVillaZone && activeZoneMeshes && activeZoneMeshes.length > 0) {
-          freeVillaRayOrigin.set(player.x - activeVillaZone.ox, player.y + 1.85 - activeVillaZone.oy, player.z - activeVillaZone.oz);
-          freeVillaRayDir.set(0, -1, 0);
-          freeVillaRaycaster.set(freeVillaRayOrigin, freeVillaRayDir);
-          freeVillaRaycaster.near = 0.05;
-          freeVillaRaycaster.far = 4.2;
-          const floorHits = freeVillaRaycaster.intersectObjects(activeZoneMeshes, false);
-          if (floorHits && floorHits.length > 0) {
-            const fy = floorHits[0].point.y + activeVillaZone.oy;
-            if (fy > groundY && fy <= player.y + 1.75) groundY = fy;
+        // Real floor & staircase raycast support (AABB-filtered + cached when stationary -> ~0ms cost!)
+        if (activeVillaZone && nearbyZoneMeshes && nearbyZoneMeshes.length > 0) {
+          if (!player._floorCache) player._floorCache = { zone: null, x: 1e9, z: 1e9, fy: -999 };
+          const fc = player._floorCache;
+          const movedF = Math.hypot(player.x - fc.x, player.z - fc.z);
+          if (!player.onGround || justJumped || fc.zone !== activeVillaZone || movedF > 0.08) {
+            freeVillaRayOrigin.set(player.x - activeVillaZone.ox, player.y + 1.85 - activeVillaZone.oy, player.z - activeVillaZone.oz);
+            freeVillaRayDir.set(0, -1, 0);
+            freeVillaRaycaster.set(freeVillaRayOrigin, freeVillaRayDir);
+            freeVillaRaycaster.near = 0.05;
+            freeVillaRaycaster.far = 4.2;
+            const floorHits = freeVillaRaycaster.intersectObjects(nearbyZoneMeshes, false);
+            fc.zone = activeVillaZone;
+            fc.x = player.x;
+            fc.z = player.z;
+            fc.fy = (floorHits && floorHits.length > 0) ? (floorHits[0].point.y + activeVillaZone.oy) : -999;
           }
+          if (fc.fy > groundY && fc.fy <= player.y + 1.75) groundY = fc.fy;
         }
         waterY = getWaterSurfaceY(player.x, player.z);
         inWaterPlayer = waterY > groundY + 0.85;
@@ -6641,14 +6384,20 @@ function initGame() {
       player.parts.shadowDisc.position.y = (shadowSurfaceY - player.y) + 0.065;
       player.parts.shadowDisc.scale.setScalar(clamp(1 - Math.max(0, player.y - shadowSurfaceY) * 0.14, 0.45, 1));
       if (!inWaterPlayer) {
-        getGroundNormal(player.x, player.z, player._shadowNrm);
-        // Convert world slope normal into player.mesh local space (undo player.yaw)
-        const cY = Math.cos(-player.yaw), sY = Math.sin(-player.yaw);
-        const lx = player._shadowNrm.x * cY + player._shadowNrm.z * sY;
-        const lz = -player._shadowNrm.x * sY + player._shadowNrm.z * cY;
-        player._shadowNrm.set(lx, player._shadowNrm.y, lz).normalize();
-        player.parts.shadowDisc.quaternion.setFromUnitVectors(player._upVec, player._shadowNrm);
+        if (Math.hypot(player.x - (player._lastShX ?? 1e9), player.z - (player._lastShZ ?? 1e9)) > 0.18 || Math.abs(player.yaw - (player._lastShYaw ?? 1e9)) > 0.08) {
+          player._lastShX = player.x;
+          player._lastShZ = player.z;
+          player._lastShYaw = player.yaw;
+          getGroundNormal(player.x, player.z, player._shadowNrm);
+          // Convert world slope normal into player.mesh local space (undo player.yaw)
+          const cY = Math.cos(-player.yaw), sY = Math.sin(-player.yaw);
+          const lx = player._shadowNrm.x * cY + player._shadowNrm.z * sY;
+          const lz = -player._shadowNrm.x * sY + player._shadowNrm.z * cY;
+          player._shadowNrm.set(lx, player._shadowNrm.y, lz).normalize();
+          player.parts.shadowDisc.quaternion.setFromUnitVectors(player._upVec, player._shadowNrm);
+        }
       } else {
+        player._lastShX = 1e9;
         player.parts.shadowDisc.rotation.set(-Math.PI / 2, 0, 0);
       }
 
@@ -6676,29 +6425,38 @@ function initGame() {
         }
         player.mixer.update(dt);
 
-        // Live Mixamo foot-bone grounding so feet NEVER sink into flat or sloped hills ("pair kahi dase na")
+        // Smooth, oscillation-free Mixamo foot grounding (eliminates vertical shaking/trembling!)
         if (player.glb && player.bones && player.onGround && !inWaterPlayer) {
-          player.mesh.updateMatrixWorld(true);
-          let maxLiftNeeded = 0;
-          const footEntries = [
-            { rec: player.bones.leftToe, pad: 0.045 },
-            { rec: player.bones.rightToe, pad: 0.045 },
-            { rec: player.bones.leftFoot, pad: 0.11 },
-            { rec: player.bones.rightFoot, pad: 0.11 }
-          ];
-          for (let fi = 0; fi < footEntries.length; fi++) {
-            const entry = footEntries[fi];
-            if (!entry.rec || !entry.rec.bone) continue;
-            entry.rec.bone.getWorldPosition(player._footWorld);
-            const localGround = getGroundY(player._footWorld.x, player._footWorld.z, player.y);
-            const needed = (localGround + entry.pad) - player._footWorld.y;
-            if (needed > maxLiftNeeded) maxLiftNeeded = needed;
+          const onRaisedFloor = player._floorCache && player._floorCache.zone && player._floorCache.fy > groundY - 0.02;
+          if (onRaisedFloor) {
+            player.glbFootLift = lerp(player.glbFootLift || 0, 0, clamp(dt * 6, 0, 0.3));
+          } else if (moveSpd > 0.08 || !player._footLiftInit) {
+            player._footLiftInit = true;
+            player.mesh.updateMatrixWorld(true);
+            let maxLiftNeeded = 0;
+            const footEntries = [
+              { rec: player.bones.leftToe, pad: 0.03 },
+              { rec: player.bones.rightToe, pad: 0.03 },
+              { rec: player.bones.leftFoot, pad: 0.09 },
+              { rec: player.bones.rightFoot, pad: 0.09 }
+            ];
+            for (let fi = 0; fi < footEntries.length; fi++) {
+              const entry = footEntries[fi];
+              if (!entry.rec || !entry.rec.bone) continue;
+              entry.rec.bone.getWorldPosition(player._footWorld);
+              const localGround = getGroundY(player._footWorld.x, player._footWorld.z, player.y);
+              const needed = (localGround + entry.pad) - player._footWorld.y;
+              if (needed > maxLiftNeeded) maxLiftNeeded = needed;
+            }
+            const curLift = player.glbFootLift || 0;
+            const desiredLift = maxLiftNeeded > 0.035 ? clamp(curLift + maxLiftNeeded, 0, 0.34) : 0;
+            if (Math.abs(desiredLift - curLift) > 0.028) {
+              player.glbFootLift = desiredLift > curLift
+                ? lerp(curLift, desiredLift, clamp(dt * 7, 0, 0.32))
+                : lerp(curLift, desiredLift, clamp(dt * 5, 0, 0.22));
+            }
           }
-          const targetLift = clamp((player.glbFootLift || 0) + maxLiftNeeded, 0, 0.42);
-          player.glbFootLift = maxLiftNeeded > 0
-            ? lerp(player.glbFootLift || 0, targetLift, clamp(dt * 28, 0, 1))
-            : lerp(player.glbFootLift || 0, 0, clamp(dt * 8, 0, 1));
-          player.glb.position.y = (player.glbBaseY || 0) + player.glbFootLift;
+          player.glb.position.y = (player.glbBaseY || 0) + (player.glbFootLift || 0);
         }
       } else if (player.bones) {
         animateCyberBones(t, dt, moveSpd, isRunning, player.onGround);
@@ -6724,63 +6482,30 @@ function initGame() {
         player.parts.torso.rotation.x = 0;
       }
 
-      // Near-house-door auto walk-in/out & near-car interaction prompt
-      if (interiorState.active) {
-        const b = interiorState.bounds;
-        const dExit = Math.hypot(player.x - b.exitX, player.z - b.exitZ);
-        if (interiorState.cooldown <= 0 && dExit < 1.05 && Math.hypot(player.vx, player.vz) > 0.6) {
-          exitHouse();
-        }
-        promptEl.classList.add("visible");
-        promptEl.textContent = touchState.active
-          ? `Tap EXIT · Leave ${interiorState.house ? interiorState.house.name : "House"}`
-          : `Press E · Leave ${interiorState.house ? interiorState.house.name : "House"}`;
-        btnCarEl.classList.remove("highlight");
-      } else {
-        let bestDoor = null, bestDoorDist = 3.2;
-        for (let di = 0; di < houseDoors.length; di++) {
-          const dObj = houseDoors[di];
-          const dd = Math.hypot(player.x - dObj.x, player.z - dObj.z);
-          if (dd < bestDoorDist) {
-            bestDoorDist = dd;
-            bestDoor = dObj;
-          }
-        }
-        const prevNearDoor = interiorState.nearDoor;
-        interiorState.nearDoor = bestDoor;
-        if (bestDoor && interiorState.cooldown <= 0 && bestDoorDist < 1.35 && Math.hypot(player.vx, player.vz) > 0.5) {
-          enterHouse(bestDoor);
-        } else {
-          if (!!prevNearDoor !== !!bestDoor) updateActionPadMode();
-          const distToCar = Math.hypot(player.x - car.x, player.z - car.z);
-          const nearCar = distToCar <= 5.6;
-          if (bestDoor) {
-            promptEl.classList.add("visible");
-            promptEl.textContent = touchState.active
-              ? `Tap ENTER · ${bestDoor.name}`
-              : `Press E · Enter ${bestDoor.name}`;
-          } else {
-            promptEl.classList.toggle("visible", nearCar);
-            if (nearCar) promptEl.textContent = touchState.active ? "Tap to Drive Car" : "Press E to Drive Car";
-          }
-          btnCarEl.classList.toggle("highlight", nearCar);
-        }
+      // Near-car interaction prompt (dirty-checked to avoid layout thrashing)
+      const distToCar = Math.hypot(player.x - car.x, player.z - car.z);
+      const nearCar = distToCar <= 5.6;
+      if (player._lastNearCar !== nearCar) {
+        player._lastNearCar = nearCar;
+        promptEl.classList.toggle("visible", nearCar);
+        btnCarEl.classList.toggle("highlight", nearCar);
+        if (nearCar) setTextCached(promptEl, touchState.active ? "Tap to Drive Car" : "Press E to Drive Car");
       }
     }
 
-    // Update dust particles
+    // Update pooled dust particles (zero material/mesh allocations or dispose calls!)
     for (let i = dustParticles.length - 1; i >= 0; i--) {
       const p = dustParticles[i];
       p.life -= dt;
       if (p.life <= 0) {
-        scene.remove(p.mesh);
-        p.mesh.material.dispose();
+        p.mesh.visible = false;
+        _dustPool.push(p.mesh);
         dustParticles.splice(i, 1);
       } else {
         p.mesh.position.y += p.vy * dt;
-        const s = 1 + (1 - p.life / p.maxLife) * 2.2;
-        p.mesh.scale.setScalar(s);
-        p.mesh.material.opacity = (p.maxAlpha || 0.36) * (p.life / p.maxLife);
+        const frac = p.life / p.maxLife;
+        p.mesh.scale.setScalar(1 + (1 - frac) * 2.2);
+        p.mesh.material.opacity = (p.maxAlpha || 0.36) * frac;
       }
     }
 
@@ -6873,15 +6598,7 @@ function initGame() {
         camOffZ *= k;
       }
     }
-    if (interiorState.active) {
-      const b = interiorState.bounds;
-      const clampedCamX = clamp(anchorX + camOffX, b.minX + 0.15, b.maxX - 0.15);
-      const clampedCamZ = clamp(anchorZ + camOffZ, b.minZ + 0.15, b.maxZ - 0.15);
-      const clampedCamY = clamp(Math.max(b.floorY + 0.72, anchorY + camOffY), b.floorY + 0.72, b.ceilY);
-      camera.position.set(clampedCamX, clampedCamY, clampedCamZ);
-    } else {
-      camera.position.set(anchorX + camOffX, Math.max(minY, anchorY + camOffY), anchorZ + camOffZ);
-    }
+    camera.position.set(anchorX + camOffX, Math.max(minY, anchorY + camOffY), anchorZ + camOffZ);
     camera.lookAt(anchorX, lookY, anchorZ);
 
     // Update live near-GLB / distant LOD across all 1000 Sakura + 500 Realistic trees
@@ -6894,15 +6611,19 @@ function initGame() {
       updateAirHudOverlays();
     }
 
-    // Snap shadow frustum to texel grid so shadows never crawl or shimmer
+    // Snap shadow frustum to texel grid (only update light matrices when snap cell changes)
     const shTexel = (shRange * 2) / 1024;
     const snapX = Math.round(targetX / shTexel) * shTexel;
     const snapZ = Math.round(targetZ / shTexel) * shTexel;
-    sunLight.position.set(snapX + 85, 118, snapZ + 80);
-    sunLight.target.position.set(snapX, 0, snapZ);
+    if (snapX !== _lastSunSnapX || snapZ !== _lastSunSnapZ) {
+      _lastSunSnapX = snapX;
+      _lastSunSnapZ = snapZ;
+      sunLight.position.set(snapX + 85, 118, snapZ + 80);
+      sunLight.target.position.set(snapX, 0, snapZ);
+    }
 
-    // Nearest named landmark readout (throttled to avoid per-frame Android WebView layout thrashing)
-    if (frameCount % 10 === 0) {
+    // Nearest named landmark readout (throttled + cached DOM node + dirty-checked text)
+    if (frameCount % 12 === 0) {
       let bestLm = namedLandmarks[0];
       let bestDist = Infinity;
       for (let i = 0; i < namedLandmarks.length; i++) {
@@ -6910,10 +6631,9 @@ function initGame() {
         const d = Math.hypot(targetX - lm.x, targetZ - lm.z);
         if (d < bestDist) { bestDist = d; bestLm = lm; }
       }
-      const nameEl = document.getElementById("landmark-name");
-      if (nameEl && bestLm) nameEl.textContent = bestLm.name;
+      if (landmarkNameEl && bestLm) setTextCached(landmarkNameEl, bestLm.name);
       const dRounded = Math.round(bestDist);
-      distEl.textContent = dRounded < 32 ? "Here" : `${dRounded}m`;
+      setTextCached(distEl, dRounded < 32 ? "Here" : `${dRounded}m`);
     }
   }
 
@@ -6923,12 +6643,13 @@ function initGame() {
     updateSimulation(dt);
     renderer.render(scene, camera);
     frameCount++;
-    if (isPlaying && frameCount % 4 === 0) renderMinimap();
+    if (isPlaying && frameCount % 6 === 0) renderMinimap();
   }
 
   window.addEventListener("resize", () => {
     camera.aspect = window.innerWidth / window.innerHeight;
     camera.updateProjectionMatrix();
+    renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, 1.75));
     renderer.setSize(window.innerWidth, window.innerHeight);
   });
 
